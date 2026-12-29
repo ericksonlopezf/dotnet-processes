@@ -9,36 +9,36 @@ Comprehensive documentation of the GitHub Actions automation pipelines, quality 
 ```mermaid
 flowchart TD
     subgraph "On push/PR to main or develop"
-        CI[ci.yml] --> BT[dotnet-build-test.yml\nReusable Build & Test]
-        CI --> AOT[aot-smoke-test.yml\nReusable NativeAOT Smoke Test]
+        CI["ci.yml"] --> BT["dotnet-build-test.yml - Reusable Build & Test"]
+        CI --> AOT["aot-smoke-test.yml - Reusable NativeAOT Smoke Test"]
     end
 
     subgraph "PR Quality Gates (src/**, benchmarks/**)"
-        BRG[benchmark-regression-gate.yml\nZero-Alloc & Latency Gate]
+        BRG["benchmark-regression-gate.yml - Zero-Alloc & Latency Gate"]
     end
 
     subgraph "Governance & Architecture Guard"
-        RC[repo-compliance.yml\nverify-compliance.ps1]
+        RC["repo-compliance.yml - verify-compliance.ps1"]
     end
 
     subgraph "Weekly Scheduled & On-Demand"
-        MUT[mutation-testing.yml\nStryker Matrix - Mon 04:00 UTC]
-        WBM[weekly-benchmarks.yml\nCross-TFM - Sun 02:00 UTC]
-        BM[benchmarks.yml\nOn-Demand Execution]
+        MUT["mutation-testing.yml - Stryker Matrix - Mon 04:00 UTC"]
+        WBM["weekly-benchmarks.yml - Cross-TFM - Sun 02:00 UTC"]
+        BM["benchmarks.yml - On-Demand Execution"]
     end
 
     subgraph "Automated Release Pipeline (main)"
-        RP[release-please.yml\nConventional Commits Release PR] -->|releases_created=true| PUB[publish.yml\nworkflow_dispatch]
-        TAG[v*.*.* Tag Push\nLegacy Manual Support] --> PUB
+        RP["release-please.yml - Conventional Commits Release PR"] -->|"releases_created=true"| PUB["publish.yml - workflow_dispatch"]
+        TAG["v*.*.* Tag Push - Legacy Manual Support"] --> PUB
     end
 
     subgraph "Package Attestation & Publishing"
-        PUB --> MUT_CHECK{Stryker Mutation Gate\nverify-mutation-gate.js}
-        MUT_CHECK -->|Pass| PACK[dotnet pack 16 packages]
-        PACK --> SIGN[Sigstore Provenance Attestation\nactions/attest-build-provenance@v2]
-        SIGN --> OIDC[NuGet.org OIDC Login\nNuGet/login@v1]
-        OIDC --> PUSH[dotnet nuget push\n--skip-duplicate]
-        PUSH --> REL[GitHub Release\nsoftprops/action-gh-release@v2]
+        PUB --> MUT_CHECK{"Stryker Mutation Gate"}
+        MUT_CHECK -->|"Pass"| PACK["dotnet pack 16 packages"]
+        PACK --> SIGN["Sigstore Provenance Attestation (actions/attest-build-provenance@v2)"]
+        SIGN --> OIDC["NuGet.org OIDC Login (NuGet/login@v1)"]
+        OIDC --> PUSH["dotnet nuget push --skip-duplicate"]
+        PUSH --> REL["GitHub Release (softprops/action-gh-release@v2)"]
     end
 ```
 
@@ -56,8 +56,8 @@ flowchart TD
 | 6 | **Release Please** | `release-please.yml` | `push` (`main`) | Automates Conventional Commits release PRs and triggers `publish.yml`. |
 | 7 | **Mutation Testing** | `mutation-testing.yml` | Schedule (`0 4 * * 1`), `workflow_call`, `workflow_dispatch` | Runs Stryker.NET mutation testing across all 16 package components. |
 | 8 | **Benchmarks** | `benchmarks.yml` | `workflow_call`, `workflow_dispatch` | Executes on-demand BenchmarkDotNet suites and uploads markdown summaries. |
-| 9 | **Weekly Benchmarks** | `weekly-benchmarks.yml` | Schedule (`0 2 * * 0`), `workflow_dispatch` | Runs multi-TFM benchmarks (.NET 8, 9, 10) and commits baseline results. |
-| 10 | **Repo Compliance** | `repo-compliance.yml` | `push`, `pull_request` (`main`), `workflow_dispatch` | Runs `scripts/verify-compliance.ps1` to enforce architectural and governance invariants. |
+| 9 | **Weekly Benchmarks** | `weekly-benchmarks.yml` | Schedule (`0 2 * * 0`), `workflow_dispatch` | Runs benchmarks on .NET 10 LTS (`net10.0`) and commits baseline results. |
+| 10 | **Repo Compliance** | `repo-compliance.yml` | `push`, `pull_request` (`main`, `develop`), `workflow_dispatch` | Runs `scripts/verify-compliance.ps1` to enforce architectural and governance invariants. |
 
 ---
 
@@ -145,9 +145,8 @@ flowchart TD
 | Quality Gate | Tooling / Mechanism | Target Standard | Break Threshold | Enforced In |
 |---|---|:---:|:---:|---|
 | **Build Warnings** | Roslyn / MSBuild | 0 warnings | Any warning (`TreatWarningsAsErrors=true`) | All workflows |
-| **Line Coverage** | Coverlet + Codecov | 100% | < 95% | `dotnet-build-test.yml`, `publish.yml` |
-| **Branch Coverage** | Coverlet + Codecov | 100% | < 95% | `dotnet-build-test.yml`, `publish.yml` |
-| **Mutation Score** | Stryker.NET | 100% | < 95% | `mutation-testing.yml`, `publish.yml` |
+| **Line & Branch Coverage** | Coverlet (`XPlat Code Coverage`) + Codecov | 100% target | Reported via Codecov (`fail_ci_if_error: false`) & SonarCloud | `dotnet-build-test.yml`, `publish.yml` |
+| **Mutation Score** | Stryker.NET (`stryker-*-config.json`) | 100% high / >= 98% low | < 95% (`break: 95`) | `mutation-testing.yml`, `publish.yml` |
 | **Hotpath Allocation** | BenchmarkDotNet | 0 B | > 0 B on hotpath | `benchmark-regression-gate.yml` |
 | **Latency Regression** | BenchmarkDotNet | 0% | > 5% vs baseline | `benchmark-regression-gate.yml` |
 | **Native AOT Safety** | ILC / AOT Analyzer | 0 warnings | Any IL2026/IL3050 warning | `aot-smoke-test.yml` |

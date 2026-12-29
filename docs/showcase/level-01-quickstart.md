@@ -20,16 +20,16 @@
 ```mermaid
 sequenceDiagram
     participant Host
-    participant Coordinator as ProcessCoordinator&lt;OrderState&gt;
-    participant Store as InMemoryProcessStore&lt;OrderState&gt;
-    participant Process as MinimalOrderProcess
+    participant Coordinator as "ProcessCoordinator<OrderState>"
+    participant Store as "InMemoryProcessStore<OrderState>"
+    participant Process as "MinimalOrderProcess"
 
-    Host->>Coordinator: ExecuteAsync(OrderCreatedEvent)
-    Coordinator->>Store: GetByIdAsync(ProcessId) -> null (new instance)
-    Coordinator->>Process: HandleAsync(initialState, OrderCreatedEvent)
-    Process-->>Coordinator: ProcessTransitionResult.Advance(Running)
-    Coordinator->>Store: SaveAsync(ProcessInstance with Revision.Initial)
-    Coordinator-->>Host: ProcessExecutionResult (IsSuccess=true, Status=Running)
+    Host->>Coordinator: "ExecuteAsync(OrderCreatedEvent)"
+    Coordinator->>Store: "GetByIdAsync(ProcessId) -> null (new instance)"
+    Coordinator->>Process: "HandleAsync(initialState, OrderCreatedEvent)"
+    Process-->>Coordinator: "ProcessTransitionResult.Advance(Running)"
+    Coordinator->>Store: "SaveAsync(ProcessInstance with Revision.Initial)"
+    Coordinator-->>Host: "ProcessExecutionResult (IsSuccess=true, Status=Running)"
 ```
 
 ---
@@ -62,7 +62,7 @@ public sealed class MinimalOrderProcess :
 
 ## Showcase Execution
 
-Executable code: `samples/EricksonLopez.Processes.Showcase/Level01_QuickStart/QuickStartDemo.cs`
+Executable code: `samples/EricksonLopez.Processes.Showcase/Levels/Level01_QuickStart.cs`
 ```bash
 dotnet run --project samples/EricksonLopez.Processes.Showcase -- --level=1
 ```

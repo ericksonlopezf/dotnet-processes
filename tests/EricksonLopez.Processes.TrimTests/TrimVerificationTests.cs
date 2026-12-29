@@ -27,17 +27,6 @@ internal sealed record TrimTestOrderState(string OrderId, decimal Amount, bool I
 
 internal sealed record TrimTestOrderEvent(Guid OrderId, decimal Amount);
 
-/// <summary>
-/// IL Trimming compatibility verification suite for EricksonLopez.Processes.
-///
-/// These tests run against the normally-built (debug) assembly but the project is configured
-/// with EnableTrimAnalyzer=true (inherited from Directory.Build.props) which catches
-/// trim-unsafe patterns at build time. If this project compiles with 0 warnings under
-/// TreatWarningsAsErrors=true, the library is trim-safe.
-///
-/// Per ARCHITECTURAL_AUDIT §18 and Phase 8:
-///   "TrimTests project — PublishTrimmed=true; CI: 0 warnings"
-/// </summary>
 [Trait("Category", "Trim")]
 public class TrimVerificationTests
 {
@@ -61,9 +50,6 @@ public class TrimVerificationTests
         }
     }
 
-    /// <summary>
-    /// Verifies that all strongly-typed identifiers work correctly after trimming.
-    /// </summary>
     [Fact]
     public void Identifiers_AreFullyTrimSafe()
     {
@@ -84,9 +70,6 @@ public class TrimVerificationTests
         msg.Value.Should().NotBeNullOrEmpty();
     }
 
-    /// <summary>
-    /// Verifies ISpanParsable and ISpanFormattable on identifiers are trim-safe.
-    /// </summary>
     [Fact]
     public void Identifiers_SpanParsableAndFormattable_AreTrimSafe()
     {
@@ -100,9 +83,6 @@ public class TrimVerificationTests
         reparsed.Should().Be(id);
     }
 
-    /// <summary>
-    /// Verifies that ProcessInstance creation and state transition pipeline work trim-safe.
-    /// </summary>
     [Fact]
     public void ProcessInstance_LifecycleTransitions_AreTrimSafe()
     {
@@ -130,9 +110,6 @@ public class TrimVerificationTests
         advanced.Revision.Value.Should().Be(2);
     }
 
-    /// <summary>
-    /// Verifies that the ProcessCoordinator full pipeline works trim-safe with InMemoryProcessStore.
-    /// </summary>
     [Fact]
     public async Task ProcessCoordinator_FullPipeline_IsTrimSafe()
     {
@@ -156,9 +133,6 @@ public class TrimVerificationTests
         result.Instance.State.IsComplete.Should().BeTrue();
     }
 
-    /// <summary>
-    /// Verifies that SystemTextJson AOT serialization works trim-safe.
-    /// </summary>
     [Fact]
     public void SystemTextJsonSerializer_SerializeDeserialize_IsTrimSafe()
     {
@@ -175,9 +149,6 @@ public class TrimVerificationTests
         deserialized.IsComplete.Should().BeTrue();
     }
 
-    /// <summary>
-    /// Verifies that the DI extensions register services correctly without reflection scanning.
-    /// </summary>
     [Fact]
     public void DependencyInjection_Extensions_AreTrimSafe()
     {
@@ -196,9 +167,6 @@ public class TrimVerificationTests
         coordinator.Should().NotBeNull();
     }
 
-    /// <summary>
-    /// Verifies that the StateMigrationPipeline works trim-safe without reflection.
-    /// </summary>
     [Fact]
     public void StateMigrationPipeline_IsTrimSafe()
     {
@@ -215,9 +183,43 @@ public class TrimVerificationTests
         migrated.OrderId.Should().EndWith("_migrated");
         migrated.Amount.Should().Be(50m);
     }
+
+    [Fact]
+    public void Identifiers_Utf8SpanParsable_AreTrimSafe()
+    {
+        var guidBytes = System.Text.Encoding.UTF8.GetBytes(Guid.NewGuid().ToString("D"));
+        ProcessId.TryParse(guidBytes, null, out var pid).Should().BeTrue();
+        ProcessId.Parse(guidBytes).Should().Be(pid);
+
+        ProcessVersion.TryParse("3"u8, null, out var ver).Should().BeTrue();
+        ver.Value.Should().Be(3);
+
+        Revision.TryParse("42"u8, null, out var rev).Should().BeTrue();
+        rev.Value.Should().Be(42);
+
+        ProcessType.TryParse("trim.utf8.type"u8, null, out var ptype).Should().BeTrue();
+        ptype.Value.Should().Be("trim.utf8.type");
+
+        CorrelationId.TryParse("corr-utf8-1"u8, null, out var corr).Should().BeTrue();
+        corr.Value.Should().Be("corr-utf8-1");
+
+        CausationId.TryParse("cause-utf8-1"u8, null, out var cause).Should().BeTrue();
+        cause.Value.Should().Be("cause-utf8-1");
+
+        MessageId.TryParse("msg-utf8-1"u8, null, out var msg).Should().BeTrue();
+        msg.Value.Should().Be("msg-utf8-1");
+    }
+
+    [Fact]
+    public void OracleStorageProvider_ExplicitlyOptsOutOfTrimmingAndAotMetadata()
+    {
+        var oracleCsprojPath = System.IO.Path.GetFullPath(
+            System.IO.Path.Combine(AppContext.BaseDirectory, "../../../../../src/EricksonLopez.Processes.Storage.Oracle/EricksonLopez.Processes.Storage.Oracle.csproj"));
+        System.IO.File.Exists(oracleCsprojPath).Should().BeTrue();
+
+        var xml = System.IO.File.ReadAllText(oracleCsprojPath);
+        xml.Should().Contain("<IsTrimmable>false</IsTrimmable>");
+        xml.Should().Contain("<IsAotCompatible>false</IsAotCompatible>");
+    }
 }
-
-
-
-
 

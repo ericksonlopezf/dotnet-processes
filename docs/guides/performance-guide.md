@@ -51,7 +51,7 @@ public CorrelationId ExtractCorrelationId(IMessageContext ctx)
 
 ## OCC Retry Tuning
 
-The `ProcessCoordinatorOptions` controls the **linear** backoff retry loop for OCC conflicts (`delay = InitialBackoffDelay × attempt`):
+`ProcessCoordinatorOptions` controls the jittered exponential backoff retry loop for OCC conflicts (`CreateExponentialBackoffStrategy` / `DefaultBackoffStrategy`):
 
 ```csharp
 services.AddProcessCoordinator<MyState>(options =>
@@ -63,14 +63,14 @@ services.AddProcessCoordinator<MyState>(options =>
 });
 ```
 
-**Backoff formula**: `delay = InitialBackoffDelay × attempt` (linear backoff, no jitter by default).
+**Backoff formula**: `min(InitialBackoffDelay * 2^clampedAttempt, maxDelay) + RandomNumberGenerator.GetInt32(0, jitterBound)` (clamped at `2^30`, with cryptographic PRNG jitter).
 
 Custom backoff strategies can be injected via the `backoffStrategy` constructor parameter:
 
 ```csharp
-// Example: exponential backoff override
+// Example: linear backoff override
 new ProcessCoordinator<MyState>(store, options, backoffStrategy: attempt =>
-    TimeSpan.FromMilliseconds(50 * Math.Pow(2, attempt - 1)));
+    TimeSpan.FromMilliseconds(50 * attempt));
 ```
 
 | Scenario | Recommended `MaxRetries` | Recommended `InitialDelay` |
@@ -79,7 +79,7 @@ new ProcessCoordinator<MyState>(store, options, backoffStrategy: attempt =>
 | Medium concurrency (10–50 concurrent writes/process) | 5–8 | 25ms |
 | High concurrency (>50 concurrent writes/process) | 8–10 | 10ms |
 
-> **Tip**: Monitor `process.occ.retries` via OpenTelemetry to tune these values for your workload.
+> **Tip**: Monitor `processes.concurrency_conflicts` and `processes.transition.duration` via OpenTelemetry (`ProcessDiagnostics.SourceName`) to tune these values for your workload.
 
 ---
 
@@ -111,16 +111,16 @@ Based on the benchmark suite and production design goals:
 
 ## Native AOT & Trimming
 
-The library is 100% AOT-compatible when used with `SystemTextJsonProcessStateSerializer` and a registered `JsonSerializerContext`. AOT analyzers are enabled globally via `Directory.Build.props`:
+Core packages (`Abstractions`, `Processes`, `DependencyInjection`, `SystemTextJson`, `Events`, `Mediator`, `Outbox`, `Testing`) and four relational stores (`PostgreSql`, `Sqlite`, `MySql`, `MariaDb`) are **Full** Native AOT-compatible when paired with `SystemTextJsonProcessStateSerializer<TState>` and a registered `JsonSerializerContext`. `Storage.SqlServer` is **Partial** (`EX-AOT-PARTIAL`, `Microsoft.Data.SqlClient` reflection/SNI), and `Storage.Oracle` is **Incompatible** (`IsAotCompatible=false`, `IsTrimmable=false`, `BC-019`). AOT analyzers are enabled for compatible `net10.0` projects via `Directory.Build.props`:
 
 ```xml
-<IsAotCompatible>true</IsAotCompatible>
-<EnableTrimAnalyzer>true</EnableTrimAnalyzer>
-<EnableSingleFileAnalyzer>true</EnableSingleFileAnalyzer>
-<EnableAotAnalyzer>true</EnableAotAnalyzer>
+<IsAotCompatible Condition="'$(TargetFramework)' != 'netstandard2.0'">true</IsAotCompatible>
+<EnableTrimAnalyzer Condition="'$(TargetFramework)' != 'netstandard2.0'">true</EnableTrimAnalyzer>
+<EnableSingleFileAnalyzer Condition="'$(TargetFramework)' != 'netstandard2.0'">true</EnableSingleFileAnalyzer>
+<EnableAotAnalyzer Condition="'$(TargetFramework)' != 'netstandard2.0'">true</EnableAotAnalyzer>
 ```
 
-`TreatWarningsAsErrors=true` ensures zero trim warnings ship in any package release.
+`TreatWarningsAsErrors=true` ensures zero trim warnings ship in compatible package releases.
 
 ---
 

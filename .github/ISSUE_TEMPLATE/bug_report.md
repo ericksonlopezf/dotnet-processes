@@ -3,7 +3,7 @@ name: Bug report
 about: Create a report to help us fix an unexpected issue or regression
 title: '[BUG] '
 labels: ['bug']
-assignees: 'ericksonlopez'
+assignees: 'ericksonlopezf'
 ---
 
 ## Description
@@ -11,7 +11,7 @@ A clear and concise description of what the bug is.
 
 ## Environment Details
 - **.NET SDK Version**: (e.g., `10.0.100`)
-- **Package Version**: (e.g., `1.0.0`)
+- **Package Version**: (e.g., `2.0.0` NuGet stable or `3.0.0` main candidate)
 - **Storage Engine**: (e.g., `PostgreSQL`, `SQL Server`, `SQLite`, `MySQL`, `MariaDB`, `Oracle`, `InMemory`)
 - **Execution Mode**: (JIT / Native AOT)
 - **Operating System**: (Windows / Linux / macOS)

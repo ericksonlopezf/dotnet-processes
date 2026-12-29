@@ -32,12 +32,14 @@ internal sealed partial class BenchmarkJsonContext : JsonSerializerContext
 public sealed class BenchmarkOrderCreatedCorrelation : IProcessCorrelation<BenchmarkOrderCreated>
 {
     public ProcessId ExtractProcessId(BenchmarkOrderCreated @event) => ProcessId.From(@event.OrderId);
+
     public CorrelationId ExtractCorrelationId(BenchmarkOrderCreated @event) => CorrelationId.From(@event.OrderId.ToString());
 }
 
 public sealed class BenchmarkOrderHandler : IProcessHandler<BenchmarkOrderState, BenchmarkOrderCreated>, ICompensationHandler<BenchmarkOrderState>
 {
     public ProcessType Type => ProcessType.From("benchmark.order");
+
     public ProcessVersion Version => ProcessVersion.Initial;
 
     public ValueTask<ProcessTransitionResult<BenchmarkOrderState>> HandleAsync(
@@ -145,9 +147,19 @@ public class ProcessBenchmarks
 
     [Benchmark]
     public BenchmarkOrderState Benchmark_SystemTextJson_Deserialize() => _serializer.Deserialize(_serializedState);
+
+    [Benchmark]
+    public int Benchmark_ProcessId_TryFormat_ZeroAlloc()
+    {
+        Span<char> buffer = stackalloc char[36];
+        _ = ProcessId.From(_orderId).TryFormat(buffer, out var written, default, null);
+        return written;
+    }
+
+    [Benchmark]
+    public int Benchmark_ProcessVersion_TryParse_Span_ZeroAlloc()
+    {
+        _ = ProcessVersion.TryParse("42".AsSpan(), null, out var parsed);
+        return parsed.Value;
+    }
 }
-
-
-
-
-

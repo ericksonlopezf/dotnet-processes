@@ -7,15 +7,15 @@ A process lifecycle in `EricksonLopez.Processes` is governed by the `ProcessStat
 ```mermaid
 stateDiagram-v2
     [*] --> Initialized
-    Initialized --> Running: Initial Event
-    Running --> Running: Advance
-    Running --> Suspended: Suspend (Timeout/Wait)
-    Suspended --> Running: Resume Event
-    Running --> Completed: Complete
-    Running --> Compensating: Compensate (Failure)
-    Compensating --> Compensated: All Compensations Success
-    Compensating --> Failed: Compensation Failed
-    Running --> Failed: Fail
+    Initialized --> Running : "Initial Event"
+    Running --> Running : "Advance"
+    Running --> Suspended : "Suspend (Timeout/Wait)"
+    Suspended --> Running : "Resume Event"
+    Running --> Completed : "Complete"
+    Running --> Compensating : "Compensate (Failure)"
+    Compensating --> Compensated : "All Compensations Success"
+    Compensating --> Failed : "Compensation Failed"
+    Running --> Failed : "Fail"
     Completed --> [*]
     Compensated --> [*]
     Failed --> [*]

@@ -3,7 +3,7 @@ name: Feature request
 about: Suggest an idea or architectural improvement for this framework
 title: '[FEATURE] '
 labels: ['enhancement']
-assignees: 'ericksonlopez'
+assignees: 'ericksonlopezf'
 ---
 
 ## Is your feature request related to a problem?

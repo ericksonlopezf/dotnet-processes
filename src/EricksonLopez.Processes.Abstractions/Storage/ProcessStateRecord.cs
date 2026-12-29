@@ -44,6 +44,11 @@ public sealed record ProcessStateRecord
     public required string StatePayload { get; init; }
 
     /// <summary>
+    /// Gets the serialized JSON array of recorded compensation steps.
+    /// </summary>
+    public string RecordedCompensationsPayload { get; init; } = "[]";
+
+    /// <summary>
     /// Gets the UTC timestamp when the process instance was created.
     /// </summary>
     public required DateTimeOffset CreatedAt { get; init; }

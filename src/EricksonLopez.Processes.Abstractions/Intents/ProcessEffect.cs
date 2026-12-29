@@ -17,6 +17,7 @@ public abstract record ProcessEffect
     /// </summary>
     /// <param name="CommandPayload">The command payload object.</param>
     /// <param name="CommandType">Optional logical type name of the command.</param>
+    /// <exception cref="ArgumentNullException"><paramref name="CommandPayload"/> is <see langword="null"/>.</exception>
     public sealed record Command(object CommandPayload, string? CommandType = null) : ProcessEffect
     {
         /// <summary>
@@ -56,6 +57,7 @@ public abstract record ProcessEffect
     /// </summary>
     /// <param name="EventPayload">The event payload object.</param>
     /// <param name="EventType">Optional logical type name of the event.</param>
+    /// <exception cref="ArgumentNullException"><paramref name="EventPayload"/> is <see langword="null"/>.</exception>
     public sealed record Event(object EventPayload, string? EventType = null) : ProcessEffect
     {
         /// <summary>
@@ -96,6 +98,7 @@ public abstract record ProcessEffect
     /// <param name="Delay">The duration to wait before triggering the timeout.</param>
     /// <param name="TimeoutTrigger">The trigger payload to deliver when the timeout expires.</param>
     /// <param name="TriggerType">Optional logical type of the trigger.</param>
+    /// <exception cref="ArgumentNullException"><paramref name="TimeoutTrigger"/> is <see langword="null"/>.</exception>
     public sealed record ScheduleTimeout(TimeSpan Delay, object TimeoutTrigger, string? TriggerType = null) : ProcessEffect
     {
         /// <summary>
@@ -108,6 +111,7 @@ public abstract record ProcessEffect
         /// </summary>
         /// <typeparam name="T">The expected trigger type.</typeparam>
         /// <returns>The cast trigger instance.</returns>
+        /// <exception cref="InvalidCastException">The trigger is not of type <typeparamref name="T"/>. Use <see cref="TryGetTrigger{T}"/> for a safe alternative.</exception>
         public T GetTrigger<T>() => (T)TimeoutTrigger;
 
         /// <summary>
@@ -133,6 +137,7 @@ public abstract record ProcessEffect
     /// Represents an intent to execute a compensating action.
     /// </summary>
     /// <param name="Action">The compensation action details.</param>
+    /// <exception cref="ArgumentNullException"><paramref name="Action"/> is <see langword="null"/>.</exception>
     public sealed record Compensation(CompensationAction Action) : ProcessEffect
     {
         /// <summary>
@@ -148,6 +153,7 @@ public abstract record ProcessEffect
     /// <param name="payload">The command payload instance.</param>
     /// <param name="commandType">The optional logical command type name.</param>
     /// <returns>A new <see cref="Command"/> effect instance.</returns>
+    /// <exception cref="ArgumentNullException"><paramref name="payload"/> is <see langword="null"/>.</exception>
     public static Command CreateCommand<T>(T payload, string? commandType = null) where T : notnull =>
         new(payload, commandType ?? typeof(T).Name);
 
@@ -158,6 +164,7 @@ public abstract record ProcessEffect
     /// <param name="payload">The event payload instance.</param>
     /// <param name="eventType">The optional logical event type name.</param>
     /// <returns>A new <see cref="Event"/> effect instance.</returns>
+    /// <exception cref="ArgumentNullException"><paramref name="payload"/> is <see langword="null"/>.</exception>
     public static Event CreateEvent<T>(T payload, string? eventType = null) where T : notnull =>
         new(payload, eventType ?? typeof(T).Name);
 
@@ -169,6 +176,7 @@ public abstract record ProcessEffect
     /// <param name="trigger">The trigger payload to deliver when the timeout expires.</param>
     /// <param name="triggerType">The optional logical trigger type name.</param>
     /// <returns>A new <see cref="ScheduleTimeout"/> effect instance.</returns>
+    /// <exception cref="ArgumentNullException"><paramref name="trigger"/> is <see langword="null"/>.</exception>
     public static ScheduleTimeout CreateTimeout<T>(TimeSpan delay, T trigger, string? triggerType = null) where T : notnull =>
         new(delay, trigger, triggerType ?? typeof(T).Name);
 
@@ -177,6 +185,7 @@ public abstract record ProcessEffect
     /// </summary>
     /// <param name="action">The compensation action details.</param>
     /// <returns>A new <see cref="Compensation"/> effect instance.</returns>
+    /// <exception cref="ArgumentNullException"><paramref name="action"/> is <see langword="null"/>.</exception>
     public static Compensation CreateCompensation(CompensationAction action) =>
         new(action);
 
@@ -187,6 +196,8 @@ public abstract record ProcessEffect
     /// <param name="stepName">The unique logical name of the step to compensate.</param>
     /// <param name="payload">The compensation action payload.</param>
     /// <returns>A new <see cref="Compensation"/> effect instance.</returns>
+    /// <exception cref="ArgumentNullException"><paramref name="stepName"/> or <paramref name="payload"/> is <see langword="null"/>.</exception>
+    /// <exception cref="ArgumentException"><paramref name="stepName"/> is empty or consists only of white-space characters.</exception>
     public static Compensation CreateCompensation<T>(string stepName, T payload) where T : notnull =>
         new(CompensationAction.Create(stepName, payload));
 }

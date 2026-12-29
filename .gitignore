@@ -17,7 +17,7 @@ bld/
 *.binlog
 
 ## ==============================================================================
-## IDEs, Editors & AI Assistants
+## IDEs & Editors
 ## ==============================================================================
 # Visual Studio
 .vs/
@@ -47,11 +47,6 @@ _ReSharper*/
 !.vscode/tasks.json
 !.vscode/launch.json
 !.vscode/extensions.json
-
-# Antigravity & AI Agent Local State
-.agents/scratch/
-.gemini/
-.antigravity/
 
 ## ==============================================================================
 ## Testing, Code Coverage & Mutation
@@ -98,6 +93,9 @@ project.lock.json
 ## ==============================================================================
 *.db
 *.sqlite
+!**/EricksonLopez.*.Sqlite*/
+!**/EricksonLopez.*.Sqlite*/*.csproj
+!**/EricksonLopez.*.Sqlite*/**/*.cs
 *.sqlite3
 *.db-shm
 *.db-wal

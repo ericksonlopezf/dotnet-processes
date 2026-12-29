@@ -320,6 +320,7 @@ public sealed class SqliteProcessStoreIntegrationTests : IClassFixture<SqliteFix
                     Revision INTEGER NOT NULL,
                     CorrelationId TEXT NOT NULL,
                     StatePayload TEXT NOT NULL,
+                    RecordedCompensations TEXT NOT NULL DEFAULT '[]',
                     CreatedAt TEXT NOT NULL,
                     UpdatedAt TEXT NOT NULL,
                     CompletedAt TEXT NULL

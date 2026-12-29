@@ -1,11 +1,8 @@
 // Copyright © Erickson Lopez. MIT License.
 using System;
-using System.Collections.Generic;
-using System.Linq;
 using System.Text.Json;
+using System.Text.Json.Serialization;
 using System.Text.Json.Serialization.Metadata;
-using System.Threading;
-using System.Threading.Tasks;
 using EricksonLopez.Processes.Abstractions;
 
 namespace EricksonLopez.Processes.SystemTextJson;
@@ -15,23 +12,33 @@ namespace EricksonLopez.Processes.SystemTextJson;
 /// </summary>
 public static class ProcessJsonSerializerOptions
 {
+    private const int DefaultSafeMaxDepth = 64;
+
     /// <summary>
-    /// Configures the specified <see cref="JsonSerializerOptions"/> with custom converters for all process primitives.
+    /// Configures the specified <see cref="JsonSerializerOptions"/> with custom converters for all process primitives in an idempotent manner.
     /// </summary>
+    /// <remarks>
+    /// When <see cref="JsonSerializerOptions.MaxDepth"/> is <c>0</c>, it is initialized to <c>64</c>.
+    /// </remarks>
     /// <param name="options">The JSON serializer options to configure.</param>
     /// <returns>The configured <see cref="JsonSerializerOptions"/> instance.</returns>
-    /// <exception cref="ArgumentNullException"><paramref name="options"/> is <see langword="null"/></exception>
+    /// <exception cref="ArgumentNullException"><paramref name="options"/> is <see langword="null"/>.</exception>
     public static JsonSerializerOptions Configure(JsonSerializerOptions options)
     {
         ArgumentNullException.ThrowIfNull(options);
 
-        options.Converters.Add(new ProcessIdJsonConverter());
-        options.Converters.Add(new ProcessTypeJsonConverter());
-        options.Converters.Add(new ProcessVersionJsonConverter());
-        options.Converters.Add(new RevisionJsonConverter());
-        options.Converters.Add(new CorrelationIdJsonConverter());
-        options.Converters.Add(new CausationIdJsonConverter());
-        options.Converters.Add(new MessageIdJsonConverter());
+        if (options.MaxDepth == 0)
+        {
+            options.MaxDepth = DefaultSafeMaxDepth;
+        }
+
+        AddConverterIfMissing(options, static () => new ProcessIdJsonConverter());
+        AddConverterIfMissing(options, static () => new ProcessTypeJsonConverter());
+        AddConverterIfMissing(options, static () => new ProcessVersionJsonConverter());
+        AddConverterIfMissing(options, static () => new RevisionJsonConverter());
+        AddConverterIfMissing(options, static () => new CorrelationIdJsonConverter());
+        AddConverterIfMissing(options, static () => new CausationIdJsonConverter());
+        AddConverterIfMissing(options, static () => new MessageIdJsonConverter());
 
         return options;
     }
@@ -47,18 +54,30 @@ public static class ProcessJsonSerializerOptions
         {
             PropertyNamingPolicy = JsonNamingPolicy.CamelCase,
             PropertyNameCaseInsensitive = true,
-            WriteIndented = false
+            WriteIndented = false,
+            MaxDepth = DefaultSafeMaxDepth
         };
 
         if (typeInfoResolver is not null)
         {
             options.TypeInfoResolver = typeInfoResolver;
+            CompensationStepJsonSerializer.RegisterSerializerOptions(options);
         }
 
         return Configure(options);
     }
+
+    private static void AddConverterIfMissing<TConverter>(JsonSerializerOptions options, Func<TConverter> factory)
+        where TConverter : JsonConverter
+    {
+        for (var i = 0; i < options.Converters.Count; i++)
+        {
+            if (options.Converters[i] is TConverter)
+            {
+                return;
+            }
+        }
+
+        options.Converters.Add(factory());
+    }
 }
-
-
-
-

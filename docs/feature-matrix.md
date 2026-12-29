@@ -49,7 +49,7 @@ Definitive categorization, architectural evaluation, and design decision matrix 
 | **EXE-01** | Execution | `ProcessCoordinator<TState>` runtime coordination engine | Implemented | Core Coordinator | Critical | AOT Safe | Low-Alloc (<128 B) | Medium | **KEEP** | ADR-001, ADR-010 |
 | **EXE-02** | Execution | OCC CAS loop with exponential backoff retries | Implemented | Custom / Polly | Critical | AOT Safe | Zero if no conflict | Medium | **KEEP** | ADR-010, ADR-013 |
 | **EXE-03** | Execution | Strongly typed `ProcessCoordinatorOptions` | Implemented | Microsoft Extensions | High | AOT Safe | 1 config alloc | Low | **KEEP** | ADR-030 |
-| **EXE-04** | Execution | Deterministic `ProcessContext` with injectable `TimeProvider` | Implemented | .NET 8+ BCL | Critical | AOT Safe | 1 alloc | Low | **KEEP** | ADR-008, ADR-028 |
+| **EXE-04** | Execution | Deterministic `ProcessContext` with injectable `TimeProvider` | Implemented | .NET 10 BCL | Critical | AOT Safe | 1 alloc | Low | **KEEP** | ADR-008, ADR-028 |
 | **EXE-05** | Execution | Blocking synchronous execution API (`Execute(...)`) | Out of Scope | Legacy libs | Negative | N/A | Thread blocking | Low | **REJECT** | ADR-001 |
 | **EXE-06** | Execution | Coordinator internal fan-out / fan-in parallelism | Out of Scope | Temporal / TPL Dataflow | Negative | AOT Risk | Locking / Races | High | **REJECT** | ADR-001 |
 | **EXE-07** | Execution | Conditional rule branching / workflow DSL engine | Out of Scope | Elsa / Camunda | Negative | AOT Risk | Dynamic IL | High | **REJECT** | ADR-001 |

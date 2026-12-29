@@ -396,7 +396,7 @@ public sealed class ProcessExecutionWorker
 ## Recipe 6: Synchronous State Version Migration (`ProcessStateMigrationPipeline`)
 
 ### Problem
-State schema has evolved from Version 1 to Version 3 (`V1 -> V2 -> V3`). In-flight instances stored in the database must migrate in-memory seamlessly without downtime.
+State schema has evolved from Version 1 to Version 3 (`V1 -> V2 -> V3`). In-flight instances stored in the database must migrate in-memory during deserialization without downtime.
 
 ### Solution
 Implement `IProcessStateMigrator<TFrom, TTo>` and chain them using `ProcessStateMigrationPipeline`.

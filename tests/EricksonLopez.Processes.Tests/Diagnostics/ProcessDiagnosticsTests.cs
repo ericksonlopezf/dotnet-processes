@@ -19,9 +19,9 @@ public class ProcessDiagnosticsTests
     {
         ProcessDiagnostics.SourceName.Should().Be("EricksonLopez.Processes");
         ProcessDiagnostics.ActivitySource.Name.Should().Be("EricksonLopez.Processes");
-        ProcessDiagnostics.ActivitySource.Version.Should().Be("2.0.0");
+        ProcessDiagnostics.ActivitySource.Version.Should().Be("3.0.0");
         ProcessDiagnostics.Meter.Name.Should().Be("EricksonLopez.Processes");
-        ProcessDiagnostics.Meter.Version.Should().Be("2.0.0");
+        ProcessDiagnostics.Meter.Version.Should().Be("3.0.0");
     }
 
     [Fact]
@@ -44,21 +44,23 @@ public class ProcessDiagnosticsTests
         };
         listener.SetMeasurementEventCallback<long>((instrument, measurement, tags, _) =>
         {
-            if (instrument.Name == "processes.started")
+            var tagArray = tags.ToArray();
+            if (instrument.Name == "processes.started" &&
+                tagArray.Any(t => t.Key == "process.type" && (string?)t.Value == "order.process.started.unit"))
             {
                 capturedValue = measurement;
-                capturedTags = tags.ToArray();
+                capturedTags = tagArray;
             }
         });
         listener.Start();
 
-        ProcessDiagnostics.RecordProcessStarted("order.process", 2);
+        ProcessDiagnostics.RecordProcessStarted("order.process.started.unit", 2);
 
         unit.Should().Be("count");
         description.Should().Be("Total number of processes started");
         capturedValue.Should().Be(1);
         capturedTags.Should().NotBeNull();
-        capturedTags.Should().Contain(t => t.Key == "process.type" && (string)t.Value! == "order.process");
+        capturedTags.Should().Contain(t => t.Key == "process.type" && (string)t.Value! == "order.process.started.unit");
         capturedTags.Should().Contain(t => t.Key == "process.version" && (int)t.Value! == 2);
     }
 
@@ -82,21 +84,23 @@ public class ProcessDiagnosticsTests
         };
         listener.SetMeasurementEventCallback<long>((instrument, measurement, tags, _) =>
         {
-            if (instrument.Name == "processes.completed")
+            var tagArray = tags.ToArray();
+            if (instrument.Name == "processes.completed" &&
+                tagArray.Any(t => t.Key == "process.type" && (string?)t.Value == "order.process.completed.unit"))
             {
                 capturedValue = measurement;
-                capturedTags = tags.ToArray();
+                capturedTags = tagArray;
             }
         });
         listener.Start();
 
-        ProcessDiagnostics.RecordProcessCompleted("order.process", 3);
+        ProcessDiagnostics.RecordProcessCompleted("order.process.completed.unit", 3);
 
         unit.Should().Be("count");
         description.Should().Be("Total number of processes successfully completed");
         capturedValue.Should().Be(1);
         capturedTags.Should().NotBeNull();
-        capturedTags.Should().Contain(t => t.Key == "process.type" && (string)t.Value! == "order.process");
+        capturedTags.Should().Contain(t => t.Key == "process.type" && (string)t.Value! == "order.process.completed.unit");
         capturedTags.Should().Contain(t => t.Key == "process.version" && (int)t.Value! == 3);
     }
 
@@ -120,23 +124,27 @@ public class ProcessDiagnosticsTests
         };
         listener.SetMeasurementEventCallback<long>((instrument, measurement, tags, _) =>
         {
-            if (instrument.Name == "processes.failed")
+            var tagArray = tags.ToArray();
+            if (instrument.Name == "processes.failed" &&
+                tagArray.Any(t => t.Key == "process.type" && (string?)t.Value == "order.process.failed.unit"))
             {
                 capturedValue = measurement;
-                capturedTags = tags.ToArray();
+                capturedTags = tagArray;
             }
         });
         listener.Start();
 
-        ProcessDiagnostics.RecordProcessFailed("order.process", 1, "Payment timeout");
+        ProcessDiagnostics.RecordProcessFailed("order.process.failed.unit", 1, "Payment timeout");
 
         unit.Should().Be("count");
         description.Should().Be("Total number of processes that failed");
         capturedValue.Should().Be(1);
         capturedTags.Should().NotBeNull();
-        capturedTags.Should().Contain(t => t.Key == "process.type" && (string)t.Value! == "order.process");
+        capturedTags.Should().Contain(t => t.Key == "process.type" && (string)t.Value! == "order.process.failed.unit");
         capturedTags.Should().Contain(t => t.Key == "process.version" && (int)t.Value! == 1);
-        capturedTags.Should().Contain(t => t.Key == "error.reason" && (string)t.Value! == "Payment timeout");
+        capturedTags.Should().Contain(t => t.Key == "error.category" && (string)t.Value! == "Timeout");
+        capturedTags.Should().Contain(t => t.Key == "error.type" && (string)t.Value! == "Timeout");
+        capturedTags.Should().NotContain(t => t.Key == "error.reason");
     }
 
     [Fact]
@@ -155,21 +163,25 @@ public class ProcessDiagnosticsTests
         };
         listener.SetMeasurementEventCallback<long>((instrument, measurement, tags, _) =>
         {
-            if (instrument.Name == "processes.failed")
+            var tagArray = tags.ToArray();
+            if (instrument.Name == "processes.failed" &&
+                tagArray.Any(t => t.Key == "process.type" && (string?)t.Value == "order.process.failednull.unit"))
             {
                 capturedValue = measurement;
-                capturedTags = tags.ToArray();
+                capturedTags = tagArray;
             }
         });
         listener.Start();
 
-        ProcessDiagnostics.RecordProcessFailed("order.process", 1, null);
+        ProcessDiagnostics.RecordProcessFailed("order.process.failednull.unit", 1, null);
 
         capturedValue.Should().Be(1);
         capturedTags.Should().NotBeNull();
-        capturedTags.Should().Contain(t => t.Key == "process.type" && (string)t.Value! == "order.process");
+        capturedTags.Should().Contain(t => t.Key == "process.type" && (string)t.Value! == "order.process.failednull.unit");
         capturedTags.Should().Contain(t => t.Key == "process.version" && (int)t.Value! == 1);
-        capturedTags.Should().Contain(t => t.Key == "error.reason" && t.Value == null);
+        capturedTags.Should().Contain(t => t.Key == "error.category" && (string)t.Value! == "Unknown");
+        capturedTags.Should().Contain(t => t.Key == "error.type" && (string)t.Value! == "Unknown");
+        capturedTags.Should().NotContain(t => t.Key == "error.reason");
     }
 
     [Fact]
@@ -192,21 +204,23 @@ public class ProcessDiagnosticsTests
         };
         listener.SetMeasurementEventCallback<long>((instrument, measurement, tags, _) =>
         {
-            if (instrument.Name == "processes.compensated")
+            var tagArray = tags.ToArray();
+            if (instrument.Name == "processes.compensated" &&
+                tagArray.Any(t => t.Key == "process.type" && (string?)t.Value == "travel.saga.unit"))
             {
                 capturedValue = measurement;
-                capturedTags = tags.ToArray();
+                capturedTags = tagArray;
             }
         });
         listener.Start();
 
-        ProcessDiagnostics.RecordProcessCompensated("travel.saga", 4);
+        ProcessDiagnostics.RecordProcessCompensated("travel.saga.unit", 4);
 
         unit.Should().Be("count");
         description.Should().Be("Total number of sagas successfully compensated");
         capturedValue.Should().Be(1);
         capturedTags.Should().NotBeNull();
-        capturedTags.Should().Contain(t => t.Key == "process.type" && (string)t.Value! == "travel.saga");
+        capturedTags.Should().Contain(t => t.Key == "process.type" && (string)t.Value! == "travel.saga.unit");
         capturedTags.Should().Contain(t => t.Key == "process.version" && (int)t.Value! == 4);
     }
 
@@ -230,21 +244,23 @@ public class ProcessDiagnosticsTests
         };
         listener.SetMeasurementEventCallback<long>((instrument, measurement, tags, _) =>
         {
-            if (instrument.Name == "processes.concurrency_conflicts")
+            var tagArray = tags.ToArray();
+            if (instrument.Name == "processes.concurrency_conflicts" &&
+                tagArray.Any(t => t.Key == "process.type" && (string?)t.Value == "order.process.conflict.unit"))
             {
                 capturedValue = measurement;
-                capturedTags = tags.ToArray();
+                capturedTags = tagArray;
             }
         });
         listener.Start();
 
-        ProcessDiagnostics.RecordConcurrencyConflict("order.process", 2);
+        ProcessDiagnostics.RecordConcurrencyConflict("order.process.conflict.unit", 2);
 
         unit.Should().Be("count");
         description.Should().Be("Total number of optimistic concurrency conflicts");
         capturedValue.Should().Be(1);
         capturedTags.Should().NotBeNull();
-        capturedTags.Should().Contain(t => t.Key == "process.type" && (string)t.Value! == "order.process");
+        capturedTags.Should().Contain(t => t.Key == "process.type" && (string)t.Value! == "order.process.conflict.unit");
         capturedTags.Should().Contain(t => t.Key == "process.version" && (int)t.Value! == 2);
     }
 
@@ -268,21 +284,23 @@ public class ProcessDiagnosticsTests
         };
         listener.SetMeasurementEventCallback<double>((instrument, measurement, tags, _) =>
         {
-            if (instrument.Name == "processes.transition.duration")
+            var tagArray = tags.ToArray();
+            if (instrument.Name == "processes.transition.duration" &&
+                tagArray.Any(t => t.Key == "process.type" && (string?)t.Value == "order.process.duration.unit"))
             {
                 capturedValue = measurement;
-                capturedTags = tags.ToArray();
+                capturedTags = tagArray;
             }
         });
         listener.Start();
 
-        ProcessDiagnostics.RecordTransitionDuration("order.process", 54.3);
+        ProcessDiagnostics.RecordTransitionDuration("order.process.duration.unit", 54.3);
 
         unit.Should().Be("ms");
         description.Should().Be("Duration of process state transitions in milliseconds");
         capturedValue.Should().Be(54.3);
         capturedTags.Should().NotBeNull();
-        capturedTags.Should().Contain(t => t.Key == "process.type" && (string)t.Value! == "order.process");
+        capturedTags.Should().Contain(t => t.Key == "process.type" && (string)t.Value! == "order.process.duration.unit");
     }
 }
 

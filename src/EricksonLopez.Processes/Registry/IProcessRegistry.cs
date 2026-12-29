@@ -24,6 +24,9 @@ public interface IProcessRegistry
     /// <summary>
     /// Gets the collection of all registered process types and versions.
     /// </summary>
+    /// <remarks>
+    /// The default interface implementation returns an empty array.
+    /// </remarks>
     IReadOnlyCollection<(ProcessType Type, ProcessVersion Version)> RegisteredProcesses => Array.Empty<(ProcessType, ProcessVersion)>();
 }
 

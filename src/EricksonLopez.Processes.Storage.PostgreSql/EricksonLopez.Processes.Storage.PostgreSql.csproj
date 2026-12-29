@@ -1,7 +1,7 @@
 <Project Sdk="Microsoft.NET.Sdk">
   <PropertyGroup>
     <Description>High-performance PostgreSQL persistence provider for EricksonLopez.Processes using Npgsql and JSONB state storage.</Description>
-    <PackageTags>$(CommonPackageTags);postgresql;postgres;npgsql;jsonb;database;persistence;native-aot;trimming</PackageTags>
+    <PackageTags>$(CommonPackageTags);processes;saga;postgresql;npgsql;jsonb;database;persistence;native-aot;trimming</PackageTags>
   </PropertyGroup>
 
   <ItemGroup>

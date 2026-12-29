@@ -16,13 +16,17 @@ public static class ProcessMySqlServiceCollectionExtensions
     /// <summary>
     /// Registers <see cref="MySqlProcessStore{TState}"/> as the implementation of <see cref="IProcessStore{TState}"/> in the service collection.
     /// </summary>
+    /// <remarks>
+    /// Registers <see cref="IProcessStore{TState}"/> with <see cref="ServiceLifetime.Singleton"/> lifetime using
+    /// idempotent <c>TryAddSingleton</c> semantics.
+    /// </remarks>
     /// <typeparam name="TState">The strongly typed domain state type.</typeparam>
     /// <param name="services">The target service collection.</param>
     /// <param name="connectionString">The MySQL database connection string.</param>
-    /// <param name="tableName">The table name for process records (defaults to 'process_instances').</param>
+    /// <param name="tableName">The table name for process records (defaults to <c>process_instances</c>).</param>
     /// <returns>The <paramref name="services"/> instance for method chaining.</returns>
-    /// <exception cref="ArgumentNullException"><paramref name="services"/> is <see langword="null"/></exception>
-    /// <exception cref="ArgumentException"><paramref name="connectionString"/> is <see langword="null"/> or white-space</exception>
+    /// <exception cref="ArgumentNullException"><paramref name="services"/> or <paramref name="connectionString"/> is <see langword="null"/>.</exception>
+    /// <exception cref="ArgumentException"><paramref name="connectionString"/> is empty or consists only of white-space characters.</exception>
     public static IServiceCollection AddMySqlProcessStore<TState>(
         this IServiceCollection services,
         string connectionString,

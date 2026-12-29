@@ -7,17 +7,11 @@ using Xunit;
 
 namespace EricksonLopez.Processes.Storage.MySql.Tests;
 
-/// <summary>
-/// Manages the shared MySQL Testcontainers instance lifecycle for integration testing.
-/// </summary>
 public sealed class MySqlFixture : IAsyncLifetime
 {
     private readonly MySqlContainer _mysql = new MySqlBuilder("mysql:8.0")
         .Build();
 
-    /// <summary>
-    /// Gets the connection string to the running MySQL container.
-    /// </summary>
     public string ConnectionString => _mysql.GetConnectionString();
 
     public async Task InitializeAsync()
@@ -36,6 +30,7 @@ public sealed class MySqlFixture : IAsyncLifetime
                 revision BIGINT NOT NULL,
                 correlation_id VARCHAR(128) NOT NULL,
                 state_payload LONGTEXT NOT NULL,
+                recorded_compensations LONGTEXT NOT NULL,
                 created_at VARCHAR(35) NOT NULL,
                 updated_at VARCHAR(35) NOT NULL,
                 completed_at VARCHAR(35) NULL,
@@ -52,9 +47,6 @@ public sealed class MySqlFixture : IAsyncLifetime
         await _mysql.DisposeAsync();
     }
 
-    /// <summary>
-    /// Restarts the container to simulate a database crash or connection drop.
-    /// </summary>
     public async Task RestartAsync()
     {
         await _mysql.StopAsync();

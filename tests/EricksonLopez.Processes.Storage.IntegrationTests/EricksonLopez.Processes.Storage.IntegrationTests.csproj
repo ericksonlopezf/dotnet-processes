@@ -13,6 +13,7 @@
     <ProjectReference Include="..\..\src\EricksonLopez.Processes.Storage.MariaDb\EricksonLopez.Processes.Storage.MariaDb.csproj" />
     <ProjectReference Include="..\..\src\EricksonLopez.Processes.Storage.Oracle\EricksonLopez.Processes.Storage.Oracle.csproj" />
     <ProjectReference Include="..\..\src\EricksonLopez.Processes.SystemTextJson\EricksonLopez.Processes.SystemTextJson.csproj" />
+    <ProjectReference Include="..\..\src\EricksonLopez.Processes.Testing\EricksonLopez.Processes.Testing.csproj" />
   </ItemGroup>
 
   <ItemGroup>

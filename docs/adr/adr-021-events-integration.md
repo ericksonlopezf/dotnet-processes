@@ -14,7 +14,7 @@ How should `EricksonLopez.Processes` interact with `EricksonLopez.Events` withou
 
 ## Options
 1. Duplicate event abstractions inside `Processes`.
-2. Design process handlers around generic event types (`TEvent`) so that any POCO or `EricksonLopez.Events` contract can be consumed seamlessly without forcing a required dependency.
+2. Design process handlers around generic event types (`TEvent`) so that any POCO or `EricksonLopez.Events` contract can be consumed without forcing a required package dependency.
 
 ## Decision
 We adopt **Option 2: Generic event parameters (`TEvent`) with full ecosystem interoperability**.

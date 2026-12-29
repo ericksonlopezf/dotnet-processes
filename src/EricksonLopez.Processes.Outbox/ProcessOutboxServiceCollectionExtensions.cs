@@ -14,9 +14,13 @@ public static class ProcessOutboxServiceCollectionExtensions
     /// <summary>
     /// Registers the <see cref="IProcessOutboxDispatcher"/> implementation into the service collection.
     /// </summary>
+    /// <remarks>
+    /// Registers <see cref="IProcessOutboxDispatcher"/> with <see cref="ServiceLifetime.Scoped"/> lifetime using
+    /// idempotent <c>TryAddScoped</c> semantics.
+    /// </remarks>
     /// <param name="services">The target service collection.</param>
     /// <returns>The <paramref name="services"/> instance for method chaining.</returns>
-    /// <exception cref="ArgumentNullException"><paramref name="services"/> is <see langword="null"/></exception>
+    /// <exception cref="ArgumentNullException"><paramref name="services"/> is <see langword="null"/>.</exception>
     public static IServiceCollection AddProcessesOutbox(this IServiceCollection services)
     {
         ArgumentNullException.ThrowIfNull(services);

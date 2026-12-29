@@ -107,7 +107,6 @@ public class ProcessInstanceTests
     [InlineData(ProcessStatus.Running)]
     [InlineData(ProcessStatus.Suspended)]
     [InlineData(ProcessStatus.Compensating)]
-    [InlineData(ProcessStatus.Initialized)]
     public void Advance_ToNonTerminalStatuses_ShouldKeepCompletedAtNull(ProcessStatus nonTerminalStatus)
     {
         var id = ProcessId.NewId();
@@ -329,9 +328,8 @@ public class ProcessInstanceTests
         terminalCompensated.Status.Should().Be(ProcessStatus.Compensated);
         terminalCompensated.CompletedAt.Should().Be(now);
 
-        var terminalCompleted = instance.AdvanceCompensation(instance.State, ProcessStatus.Completed, now);
-        terminalCompleted.Status.Should().Be(ProcessStatus.Completed);
-        terminalCompleted.CompletedAt.Should().Be(now);
+        Action illegalCompleted = () => instance.AdvanceCompensation(instance.State, ProcessStatus.Completed, now);
+        illegalCompleted.Should().ThrowExactly<InvalidProcessTransitionException>();
 
         var terminalFailed = instance.AdvanceCompensation(instance.State, ProcessStatus.Failed, now);
         terminalFailed.Status.Should().Be(ProcessStatus.Failed);

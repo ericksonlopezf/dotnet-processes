@@ -1,8 +1,5 @@
 // Copyright © Erickson Lopez. MIT License.
 using System;
-using System.Collections.Generic;
-using System.Linq;
-using System.Threading;
 using System.Threading.Tasks;
 using EricksonLopez.Processes.Abstractions;
 
@@ -22,8 +19,11 @@ internal static class SagaCompensationEngine
     /// <param name="step">The compensation step to execute.</param>
     /// <param name="handler">The compensation handler.</param>
     /// <param name="context">The execution context.</param>
-    /// <returns>A value task representing the asynchronous operation. The task result contains the compensated or failed transition result for this step.</returns>
-    /// <exception cref="ArgumentNullException"><paramref name="handler"/> or <paramref name="context"/> is <see langword="null"/></exception>
+    /// <returns>
+    /// A <see cref="ValueTask{TResult}"/> representing the asynchronous (or synchronously completed) operation.
+    /// The result contains the compensated or failed <see cref="ProcessTransitionResult{TState}"/> for this step.
+    /// </returns>
+    /// <exception cref="ArgumentNullException"><paramref name="handler"/> or <paramref name="context"/> is <see langword="null"/>.</exception>
     public static async ValueTask<ProcessTransitionResult<TState>> ExecuteNextCompensationStepAsync<TState>(
         TState currentState,
         CompensationStep step,
@@ -38,7 +38,7 @@ internal static class SagaCompensationEngine
 
         try
         {
-            var stepResult = await handler.CompensateAsync(currentState, action, context);
+            var stepResult = await handler.CompensateAsync(currentState, action, context).ConfigureAwait(false);
 
             if (stepResult.Status == ProcessStatus.Failed)
             {
@@ -50,6 +50,13 @@ internal static class SagaCompensationEngine
 
             return stepResult;
         }
+        catch (CompensationFailedException compEx)
+        {
+            return ProcessTransitionResult<TState>.Fail(
+                currentState,
+                $"Compensation step '{step.StepName}' failed: {compEx.Message}",
+                []);
+        }
         catch (Exception ex) when (ex is not (ProcessException or OperationCanceledException))
         {
             return ProcessTransitionResult<TState>.Fail(
@@ -59,9 +66,3 @@ internal static class SagaCompensationEngine
         }
     }
 }
-
-
-
-
-
-

@@ -2,8 +2,6 @@
 using System;
 using System.Collections.Generic;
 using System.Linq;
-using System.Threading;
-using System.Threading.Tasks;
 
 namespace EricksonLopez.Processes.Abstractions;
 
@@ -83,7 +81,8 @@ public sealed record ProcessInstance<TState>
     /// <param name="completedAt">The optional UTC completion timestamp.</param>
     /// <param name="state">The immutable domain state payload.</param>
     /// <param name="recordedCompensations">The optional list of recorded compensation steps.</param>
-    /// <exception cref="ArgumentNullException"><paramref name="state"/> is <see langword="null"/></exception>
+    /// <exception cref="ArgumentNullException"><paramref name="state"/> is <see langword="null"/>.</exception>
+    /// <exception cref="ArgumentOutOfRangeException"><paramref name="status"/> is outside the defined <see cref="ProcessStatus"/> domain.</exception>
     [System.Diagnostics.CodeAnalysis.SuppressMessage("Major Code Smell", "S107:Methods should not have too many parameters", Justification = "Comprehensive domain state record requires all core instance properties")]
     public ProcessInstance(
         ProcessId id,
@@ -98,6 +97,11 @@ public sealed record ProcessInstance<TState>
         TState state,
         IReadOnlyList<CompensationStep>? recordedCompensations = null)
     {
+        if (!IsDefinedStatus(status))
+        {
+            throw new ArgumentOutOfRangeException(nameof(status), status, "ProcessStatus must be a defined lifecycle enum value (0..6).");
+        }
+
         Id = id;
         Type = type;
         Version = version;
@@ -121,7 +125,7 @@ public sealed record ProcessInstance<TState>
     /// <param name="initialState">The initial domain state payload.</param>
     /// <param name="now">The current UTC timestamp.</param>
     /// <returns>A new <see cref="ProcessInstance{TState}"/> instance.</returns>
-    /// <exception cref="ArgumentNullException"><paramref name="initialState"/> is <see langword="null"/></exception>
+    /// <exception cref="ArgumentNullException"><paramref name="initialState"/> is <see langword="null"/>.</exception>
     public static ProcessInstance<TState> Create(
         ProcessId id,
         ProcessType type,
@@ -151,10 +155,11 @@ public sealed record ProcessInstance<TState>
     /// <param name="newStatus">The updated lifecycle status.</param>
     /// <param name="now">The current UTC timestamp.</param>
     /// <param name="newCompensations">The optional new compensation steps recorded during this transition.</param>
-    /// <param name="maxCompensations">The maximum allowed compensations before throwing an exception. Defaults to 1000.</param>
+    /// <param name="maxCompensations">The maximum allowed compensations before throwing an exception (defaults to <c>1000</c>).</param>
     /// <returns>A new <see cref="ProcessInstance{TState}"/> record representing the advanced state.</returns>
-    /// <exception cref="InvalidProcessTransitionException">The process instance is in a terminal status and cannot be advanced</exception>
-    /// <exception cref="InvalidOperationException">The number of compensations exceeded the maximum allowed</exception>
+    /// <exception cref="ArgumentNullException"><paramref name="newState"/> is <see langword="null"/>.</exception>
+    /// <exception cref="InvalidProcessTransitionException">The transition is invalid or attempts to mark <see cref="ProcessStatus.Compensated"/> while compensation steps remain uncompensated.</exception>
+    /// <exception cref="InvalidOperationException">The number of compensations exceeded the maximum allowed.</exception>
     public ProcessInstance<TState> Advance(
         TState newState,
         ProcessStatus newStatus,
@@ -162,25 +167,42 @@ public sealed record ProcessInstance<TState>
         IReadOnlyList<CompensationStep>? newCompensations = null,
         int maxCompensations = 1000)
     {
-        if (Status is ProcessStatus.Completed or ProcessStatus.Compensated or ProcessStatus.Failed)
+        ArgumentNullException.ThrowIfNull(newState);
+
+        if (IsTerminalStatus(Status))
         {
             throw new InvalidProcessTransitionException(
                 Id, Status, newStatus, $"Cannot advance process '{Id}' because it is in terminal status '{Status}'.");
         }
 
-        var completedAt = newStatus is ProcessStatus.Completed or ProcessStatus.Compensated or ProcessStatus.Failed
-            ? now
-            : (DateTimeOffset?)null;
+        if (!IsValidTransition(Status, newStatus))
+        {
+            throw new InvalidProcessTransitionException(
+                Id, Status, newStatus, $"Cannot transition process '{Id}' from '{Status}' to '{newStatus}'.");
+        }
 
         var compensations = (newCompensations is { Count: > 0 })
             ? (RecordedCompensations.Count > 0 ? [.. RecordedCompensations, .. newCompensations] : newCompensations)
             : RecordedCompensations;
+
+        if (newStatus == ProcessStatus.Compensated && compensations.Count > 0)
+        {
+            throw new InvalidProcessTransitionException(
+                Id,
+                Status,
+                newStatus,
+                $"Cannot transition process '{Id}' to terminal '{ProcessStatus.Compensated}' while {compensations.Count} recorded compensation step(s) remain uncompensated.");
+        }
 
         if (compensations.Count > maxCompensations)
         {
             throw new InvalidOperationException(
                 $"Process '{Id}' exceeded the maximum allowed compensation steps ({maxCompensations}). This is to prevent memory leaks in infinite processes.");
         }
+
+        var completedAt = IsTerminalStatus(newStatus)
+            ? now
+            : (DateTimeOffset?)null;
 
         return this with
         {
@@ -194,31 +216,78 @@ public sealed record ProcessInstance<TState>
     }
 
     /// <summary>
-    /// Advances the process instance to a new state during a compensation step, removing the last recorded compensation.
+    /// Determines whether a transition from <paramref name="current"/> to <paramref name="next"/> is valid in the process lifecycle FSM.
+    /// </summary>
+    /// <param name="current">The current process status.</param>
+    /// <param name="next">The target process status.</param>
+    /// <returns><see langword="true"/> if the transition is permitted; otherwise, <see langword="false"/>.</returns>
+    public static bool IsValidTransition(ProcessStatus current, ProcessStatus next)
+    {
+        if (!IsDefinedStatus(current) || !IsDefinedStatus(next))
+        {
+            return false;
+        }
+
+        return current switch
+        {
+            ProcessStatus.Initialized => next is not ProcessStatus.Initialized,
+            ProcessStatus.Running => next is not ProcessStatus.Initialized,
+            ProcessStatus.Suspended => next is not ProcessStatus.Initialized,
+            ProcessStatus.Compensating => next is ProcessStatus.Compensating or ProcessStatus.Compensated or ProcessStatus.Failed,
+            _ => false
+        };
+    }
+
+    /// <summary>
+    /// Advances the process instance to a new state during a compensation step, updating recorded compensations.
     /// </summary>
     /// <param name="newState">The updated domain state payload.</param>
-    /// <param name="newStatus">The updated lifecycle status.</param>
+    /// <param name="newStatus">The updated lifecycle status (must be <see cref="ProcessStatus.Compensating"/>, <see cref="ProcessStatus.Compensated"/>, or <see cref="ProcessStatus.Failed"/>).</param>
     /// <param name="now">The current UTC timestamp.</param>
+    /// <param name="updatedCompensations">The optional explicit list of compensation steps after this step. When <see langword="null"/> and status is not <see cref="ProcessStatus.Failed"/>, removes the last recorded step.</param>
     /// <returns>A new <see cref="ProcessInstance{TState}"/> record representing the advanced state.</returns>
-    /// <exception cref="InvalidProcessTransitionException">The process instance is in a terminal status and cannot be advanced</exception>
+    /// <exception cref="ArgumentNullException"><paramref name="newState"/> is <see langword="null"/>.</exception>
+    /// <exception cref="InvalidProcessTransitionException">The process instance is in a terminal status, <paramref name="newStatus"/> is not a valid compensation lifecycle target, or <see cref="ProcessStatus.Compensated"/> is requested while uncompensated steps remain.</exception>
     public ProcessInstance<TState> AdvanceCompensation(
         TState newState,
         ProcessStatus newStatus,
-        DateTimeOffset now)
+        DateTimeOffset now,
+        IReadOnlyList<CompensationStep>? updatedCompensations = null)
     {
-        if (Status is ProcessStatus.Completed or ProcessStatus.Compensated or ProcessStatus.Failed)
+        ArgumentNullException.ThrowIfNull(newState);
+
+        if (IsTerminalStatus(Status))
         {
             throw new InvalidProcessTransitionException(
                 Id, Status, newStatus, $"Cannot advance compensation for process '{Id}' because it is in terminal status '{Status}'.");
         }
 
-        var completedAt = newStatus is ProcessStatus.Completed or ProcessStatus.Compensated or ProcessStatus.Failed
+        if (!IsValidTransition(Status, newStatus) ||
+            newStatus is not (ProcessStatus.Compensating or ProcessStatus.Compensated or ProcessStatus.Failed))
+        {
+            throw new InvalidProcessTransitionException(
+                Id, Status, newStatus, $"Cannot advance compensation for process '{Id}' from '{Status}' to '{newStatus}'.");
+        }
+
+        var compensations = updatedCompensations ?? (
+            newStatus == ProcessStatus.Failed
+                ? RecordedCompensations
+                : (RecordedCompensations.Count > 0
+                    ? RecordedCompensations.Take(RecordedCompensations.Count - 1).ToList()
+                    : RecordedCompensations));
+
+        if (newStatus == ProcessStatus.Compensated && compensations.Count > 0)
+        {
+            throw new InvalidProcessTransitionException(
+                Id,
+                Status,
+                newStatus,
+                $"Cannot mark process '{Id}' as '{ProcessStatus.Compensated}' while {compensations.Count} recorded compensation step(s) remain uncompensated.");
+        }
+
+        var completedAt = IsTerminalStatus(newStatus)
             ? now
             : (DateTimeOffset?)null;
-
-        var updatedCompensations = RecordedCompensations.Count > 0
-            ? RecordedCompensations.Take(RecordedCompensations.Count - 1).ToList()
-            : RecordedCompensations;
 
         return this with
         {
@@ -227,11 +296,19 @@ public sealed record ProcessInstance<TState>
             Revision = Revision.Next(),
             UpdatedAt = now,
             CompletedAt = completedAt,
-            RecordedCompensations = updatedCompensations
+            RecordedCompensations = compensations
         };
     }
+
+    private static bool IsDefinedStatus(ProcessStatus status) =>
+        status is ProcessStatus.Initialized
+            or ProcessStatus.Running
+            or ProcessStatus.Suspended
+            or ProcessStatus.Completed
+            or ProcessStatus.Compensating
+            or ProcessStatus.Compensated
+            or ProcessStatus.Failed;
+
+    private static bool IsTerminalStatus(ProcessStatus status) =>
+        status is ProcessStatus.Completed or ProcessStatus.Compensated or ProcessStatus.Failed;
 }
-
-
-
-

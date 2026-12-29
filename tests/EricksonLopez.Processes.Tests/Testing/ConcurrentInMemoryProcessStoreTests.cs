@@ -11,12 +11,6 @@ using Xunit;
 
 namespace EricksonLopez.Processes.Tests.Testing;
 
-/// <summary>
-/// Validates thread-safety and OCC correctness of <see cref="InMemoryProcessStore{TState}"/>
-/// under high-concurrency scenarios. Corresponds to the ARCHITECTURAL_AUDIT §18 requirement:
-/// "100 parallel tasks executing the same process — InMemoryProcessStore implements OCC real with Interlocked
-/// — Verify that the final state is consistent."
-/// </summary>
 [Trait("Category", "Concurrency")]
 public class ConcurrentInMemoryProcessStoreTests
 {
@@ -56,12 +50,6 @@ public class ConcurrentInMemoryProcessStoreTests
             DateTimeOffset.UtcNow);
     }
 
-    /// <summary>
-    /// Critical concurrency test required by ARCHITECTURAL_AUDIT §18.
-    /// 100 parallel tasks attempt to increment the counter on the same ProcessId.
-    /// OCC guarantees that the final count equals the number of successful writes,
-    /// and no revision can be skipped. All 100 tasks must eventually commit exactly one increment.
-    /// </summary>
     [Fact]
     public async Task ConcurrentExecution_SameProcessId_ConsistentFinalState()
     {
@@ -124,11 +112,6 @@ public class ConcurrentInMemoryProcessStoreTests
         finalInstance.Revision.Value.Should().Be(Revision.Initial.Value + successCount);
     }
 
-    /// <summary>
-    /// Deterministic test that validates the OCC conflict detection mechanism in isolation.
-    /// Two competing updates starting from the same revision must produce exactly one success
-    /// and one ConcurrencyConflict — regardless of thread scheduling.
-    /// </summary>
     [Fact]
     public async Task OccConflict_TwoCompetingWrites_OnlyOneSucceeds()
     {
@@ -164,9 +147,6 @@ public class ConcurrentInMemoryProcessStoreTests
     }
 
 
-    /// <summary>
-    /// Validates that concurrent writes from distinct ProcessIds never interfere with each other.
-    /// </summary>
     [Fact]
     public async Task ConcurrentExecution_DistinctProcessIds_NoCrossContamination()
     {
@@ -209,11 +189,6 @@ public class ConcurrentInMemoryProcessStoreTests
         }
     }
 
-    /// <summary>
-    /// Validates that a new instance cannot be inserted twice with the same ProcessId.
-    /// The second insert under OCC should detect the already-existing revision
-    /// and return ConcurrencyConflict.
-    /// </summary>
     [Fact]
     public async Task ConcurrentCreation_SameProcessId_OnlyOneSucceeds()
     {
@@ -248,10 +223,6 @@ public class ConcurrentInMemoryProcessStoreTests
         finalInstance!.Revision.Should().Be(Revision.Initial);
     }
 
-    /// <summary>
-    /// Validates high-concurrency stress execution through <see cref="ProcessCoordinator{TState}"/>
-    /// coordinating 50 parallel tasks on the same instance with automatic CAS retries.
-    /// </summary>
     [Fact]
     public async Task ConcurrentExecution_ProcessCoordinator_FiftyParallelIncrements_AllSucceedWithConsistentRevisionAndState()
     {

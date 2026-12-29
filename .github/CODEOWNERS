@@ -1,32 +1,32 @@
 # Global repository owners
-* @ericksonlopez
+* @ericksonlopezf
 
 # Core contracts and execution engine
-/src/EricksonLopez.Processes.Abstractions/ @ericksonlopez
-/src/EricksonLopez.Processes/ @ericksonlopez
+/src/EricksonLopez.Processes.Abstractions/ @ericksonlopezf
+/src/EricksonLopez.Processes/ @ericksonlopezf
 
 # Tooling and analyzers
-/src/EricksonLopez.Processes.Generator/ @ericksonlopez
-/src/EricksonLopez.Processes.Analyzers/ @ericksonlopez
+/src/EricksonLopez.Processes.Generator/ @ericksonlopezf
+/src/EricksonLopez.Processes.Analyzers/ @ericksonlopezf
 
 # Infrastructure packages
-/src/EricksonLopez.Processes.DependencyInjection/ @ericksonlopez
-/src/EricksonLopez.Processes.SystemTextJson/ @ericksonlopez
-/src/EricksonLopez.Processes.Testing/ @ericksonlopez
-/src/EricksonLopez.Processes.Events/ @ericksonlopez
-/src/EricksonLopez.Processes.Mediator/ @ericksonlopez
-/src/EricksonLopez.Processes.Outbox/ @ericksonlopez
+/src/EricksonLopez.Processes.DependencyInjection/ @ericksonlopezf
+/src/EricksonLopez.Processes.SystemTextJson/ @ericksonlopezf
+/src/EricksonLopez.Processes.Testing/ @ericksonlopezf
+/src/EricksonLopez.Processes.Events/ @ericksonlopezf
+/src/EricksonLopez.Processes.Mediator/ @ericksonlopezf
+/src/EricksonLopez.Processes.Outbox/ @ericksonlopezf
 
 # Storage adapters
-/src/EricksonLopez.Processes.Storage.PostgreSql/ @ericksonlopez
-/src/EricksonLopez.Processes.Storage.SqlServer/ @ericksonlopez
-/src/EricksonLopez.Processes.Storage.Sqlite/ @ericksonlopez
-/src/EricksonLopez.Processes.Storage.MySql/ @ericksonlopez
-/src/EricksonLopez.Processes.Storage.MariaDb/ @ericksonlopez
-/src/EricksonLopez.Processes.Storage.Oracle/ @ericksonlopez
+/src/EricksonLopez.Processes.Storage.PostgreSql/ @ericksonlopezf
+/src/EricksonLopez.Processes.Storage.SqlServer/ @ericksonlopezf
+/src/EricksonLopez.Processes.Storage.Sqlite/ @ericksonlopezf
+/src/EricksonLopez.Processes.Storage.MySql/ @ericksonlopezf
+/src/EricksonLopez.Processes.Storage.MariaDb/ @ericksonlopezf
+/src/EricksonLopez.Processes.Storage.Oracle/ @ericksonlopezf
 
 # CI/CD Workflows
-/.github/ @ericksonlopez
+/.github/ @ericksonlopezf
 
 # Documentation
-/docs/ @ericksonlopez
+/docs/ @ericksonlopezf

@@ -6,8 +6,9 @@ We provide security updates and patches for the following versions of `EricksonL
 
 | Version | Supported | .NET Target | Status |
 | :--- | :---: | :--- | :--- |
-| **2.0.x** | ✅ | .NET 10.0 (`net10.0`) | Current Stable Release |
-| **1.0.x** | ⚠️ | .NET 10.0 (`net10.0`) | Security Patches Only |
+| **3.0.x** | ✅ | .NET 10.0 (`net10.0`) | Candidate on `main` (Unreleased) |
+| **2.0.x** | ✅ | .NET 10.0 (`net10.0`) | Latest NuGet.org Stable Release |
+| **1.0.x** | ❌ | .NET 10.0 (`net10.0`) | End of Life |
 | **< 1.0.0** | ❌ | .NET 10.0 (`net10.0`) | Unsupported Preview |
 
 ---
@@ -32,7 +33,7 @@ The maintainers take security seriously. If you discover a vulnerability or secu
 `EricksonLopez.Processes` adheres to modern software supply chain security standards:
 
 1. **Deterministic Builds**: All packages are built deterministically (`<Deterministic>true</Deterministic>`) to guarantee bit-for-bit reproducibility from source.
-2. **Strong Name Signing**: All production assemblies are signed with an official strong name key (`EricksonLopez.snk`, RSA-2048) with the public key verified via `Directory.Build.props` and `InternalsVisibleTo`.
+2. **Strong Name Assembly Identity**: All production assemblies are strong-named (`EricksonLopez.snk`, RSA-2048) with `<PublicKey>` pinned via `Directory.Build.props` and `InternalsVisibleTo`. Local/PR builds use `<PublicSign>true</PublicSign>` with the public `.snk` blob, while official release builds in `publish.yml` restore the private `SNK_KEY` secret and set `PublicSign=false`. Note that CLR strong naming provides deterministic assembly identity and strong-named friend-assembly binding, **not** cryptographic publisher authentication; publisher authenticity and tamper-evident provenance are provided by Sigstore build provenance attestations (#3) and NuGet Trusted Publishing via OIDC (#4).
 3. **Sigstore Provenance Attestations**: Build provenance is cryptographically attested via GitHub Actions using Sigstore (`actions/attest-build-provenance@v2`), allowing consumers to verify that packages were built directly from the official commit on GitHub.
 4. **NuGet Trusted Publishing (OIDC)**: Packages are published to NuGet.org via short-lived OpenID Connect (OIDC) identity tokens (`NuGet/login@v1`), eliminating the risk of leaked static API keys.
 5. **Continuous Vulnerability Auditing**: MSBuild enforces continuous package vulnerability auditing (`<NuGetAudit>true</NuGetAudit>`, `<NuGetAuditMode>all</NuGetAuditMode>`, `<NuGetAuditLevel>low</NuGetAuditLevel>`), blocking builds if vulnerable transitive dependencies are detected.

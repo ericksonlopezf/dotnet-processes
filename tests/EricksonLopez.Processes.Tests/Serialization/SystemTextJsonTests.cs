@@ -534,8 +534,13 @@ public class SystemTextJsonTests
     [Fact]
     public void SystemTextJsonProcessStateSerializer_WithMaxPayloadSize_ShouldExposeConfiguredProperty()
     {
-        var serializerWithoutLimit = new SystemTextJsonProcessStateSerializer<SampleProcessState>(
+        var serializerWithDefaultLimit = new SystemTextJsonProcessStateSerializer<SampleProcessState>(
             TestJsonContext.Default.SampleProcessState);
+        serializerWithDefaultLimit.MaxPayloadSizeBytes.Should().Be(SystemTextJsonProcessStateSerializer<SampleProcessState>.DefaultMaxPayloadSizeBytes);
+
+        var serializerWithoutLimit = new SystemTextJsonProcessStateSerializer<SampleProcessState>(
+            TestJsonContext.Default.SampleProcessState,
+            maxPayloadSizeBytes: null);
         serializerWithoutLimit.MaxPayloadSizeBytes.Should().BeNull();
 
         var serializerWithLimit = new SystemTextJsonProcessStateSerializer<SampleProcessState>(

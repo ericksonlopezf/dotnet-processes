@@ -22,14 +22,14 @@
 
 ```mermaid
 stateDiagram-v2
-    [*] --> Running : Start Order
-    Running --> Running : Reserve Inventory (records step)
-    Running --> Running : Charge Card (records step)
-    Running --> Compensating : Shipping Failed (triggers Compensate)
-    Compensating --> Compensating : Refund Card (LIFO)
-    Compensating --> Compensating : Release Inventory (LIFO)
-    Compensating --> Compensated : Rollback completed
-    Running --> Completed : Shipping succeeded
+    [*] --> Running : "Start Order"
+    Running --> Running : "Reserve Inventory (records step)"
+    Running --> Running : "Charge Card (records step)"
+    Running --> Compensating : "Shipping Failed (triggers Compensate)"
+    Compensating --> Compensating : "Refund Card (LIFO)"
+    Compensating --> Compensating : "Release Inventory (LIFO)"
+    Compensating --> Compensated : "Rollback completed"
+    Running --> Completed : "Shipping succeeded"
     Completed --> [*]
     Compensated --> [*]
 ```
@@ -38,9 +38,7 @@ stateDiagram-v2
 
 ## Showcase Execution
 
-Executable code:
-- `samples/EricksonLopez.Processes.Showcase/Level03_RealWorldUseCases/Level03OrderFulfillmentSagaDemo.cs`
-- `samples/EricksonLopez.Processes.Showcase/Level03_RealWorldUseCases/Level03InvoiceCertificationProcessDemo.cs`
+Executable code: `samples/EricksonLopez.Processes.Showcase/Levels/Level03_RealWorldUseCases.cs`
 
 ```bash
 dotnet run --project samples/EricksonLopez.Processes.Showcase -- --level=3

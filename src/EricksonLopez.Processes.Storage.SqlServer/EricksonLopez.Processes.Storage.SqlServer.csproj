@@ -1,7 +1,7 @@
 <Project Sdk="Microsoft.NET.Sdk">
   <PropertyGroup>
     <Description>High-performance SQL Server persistence provider for EricksonLopez.Processes using Microsoft.Data.SqlClient and JSON state storage.</Description>
-    <PackageTags>$(CommonPackageTags);sqlserver;mssql;sqlclient;database;persistence;native-aot;trimming</PackageTags>
+    <PackageTags>$(CommonPackageTags);sqlserver;mssql;sqlclient;database;persistence;trimming</PackageTags>
   </PropertyGroup>
 
   <ItemGroup>
@@ -9,5 +9,6 @@
     <PackageReference Include="Microsoft.Data.SqlClient" />
     <PackageReference Include="Microsoft.Extensions.DependencyInjection.Abstractions" />
     <PackageReference Include="Microsoft.Extensions.Logging.Abstractions" />
+    <PackageReference Include="System.Security.Cryptography.Pkcs" />
   </ItemGroup>
 </Project>

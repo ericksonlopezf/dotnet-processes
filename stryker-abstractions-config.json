@@ -26,6 +26,7 @@
       "ConfigureAwait",
       "Dispose"
     ],
+    "coverage-analysis": "off",
     "concurrency": 2
   }
 }

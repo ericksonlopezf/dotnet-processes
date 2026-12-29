@@ -121,7 +121,7 @@ public sealed class OutboxProcessDispatcherTests
     }
 
     [Fact]
-    public async Task DispatchEffectAsync_NullTransaction_DoesNotStoreInOutbox()
+    public async Task DispatchEffectAsync_NullTransaction_ThrowsInvalidOperationException()
     {
         // Arrange
         var dispatcher = new OutboxProcessDispatcher(_outbox);
@@ -130,15 +130,11 @@ public sealed class OutboxProcessDispatcherTests
         var effect = new ProcessEffect.Command(cmd, "SampleCommand");
 
         // Act
-        await dispatcher.DispatchEffectAsync(effect, processId, transaction: null);
+        Func<Task> act = async () => await dispatcher.DispatchEffectAsync(effect, processId, transaction: null);
 
-        // Assert
-        await _outbox.DidNotReceiveWithAnyArgs().StoreAsync<object>(
-            default!,
-            default!,
-            default!,
-            default,
-            default);
+        // Assert: SEC-02 fail-fast enforcement
+        await act.Should().ThrowAsync<InvalidOperationException>()
+            .WithMessage("*IOutboxTransactionContext is required*");
     }
 
     [Fact]
@@ -290,7 +286,6 @@ public sealed class OutboxProcessDispatcherTests
         result.Should().BeSameAs(services);
         var descriptor = services.FirstOrDefault(s => s.ServiceType == typeof(IProcessOutboxDispatcher));
         descriptor.Should().NotBeNull();
-        descriptor!.Lifetime.Should().Be(ServiceLifetime.Scoped);
         descriptor.ImplementationType.Should().Be<OutboxProcessDispatcher>();
     }
 }

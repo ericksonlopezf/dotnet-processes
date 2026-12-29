@@ -43,7 +43,8 @@ internal sealed partial class OracleTestJsonContext : JsonSerializerContext
 }
 
 [Trait("Category", "Integration")]
-public sealed class OracleProcessStoreTests : IClassFixture<OracleFixture>
+[Collection("OracleDatabase")]
+public sealed class OracleProcessStoreTests
 {
     private readonly OracleProcessStore<SampleOrderState> _store;
     private readonly SystemTextJsonProcessStateSerializer<SampleOrderState> _serializer;
@@ -374,6 +375,7 @@ public sealed class OracleProcessStoreTests : IClassFixture<OracleFixture>
                         REVISION NUMBER(19) NOT NULL,
                         CORRELATION_ID VARCHAR2(128) NOT NULL,
                         STATE_PAYLOAD CLOB NOT NULL,
+                        RECORDED_COMPENSATIONS CLOB DEFAULT ''[]'' NOT NULL,
                         CREATED_AT VARCHAR2(35) NOT NULL,
                         UPDATED_AT VARCHAR2(35) NOT NULL,
                         COMPLETED_AT VARCHAR2(35) NULL
@@ -445,5 +447,103 @@ public sealed class OracleProcessStoreTests : IClassFixture<OracleFixture>
 
         var actEmptyConn = () => services.AddOracleProcessStore<SampleOrderState>("   ");
         actEmptyConn.Should().Throw<ArgumentException>().WithParameterName("connectionString");
+    }
+
+    [Fact]
+    public async Task BeginTransactionScope_ConnectionScope_ActiveTracing_AndLengthGuards_AreVerified()
+    {
+        _store.QuotedTableName.Should().Be("\"PROCESS_INSTANCES\"");
+
+        var recordedSpans = new System.Collections.Concurrent.ConcurrentBag<System.Diagnostics.Activity>();
+        using var listener = new System.Diagnostics.ActivityListener
+        {
+            ShouldListenTo = source => source.Name == "EricksonLopez.Processes",
+            Sample = (ref System.Diagnostics.ActivityCreationOptions<System.Diagnostics.ActivityContext> _) => System.Diagnostics.ActivitySamplingResult.AllDataAndRecorded,
+            ActivityStopped = a => recordedSpans.Add(a)
+        };
+        System.Diagnostics.ActivitySource.AddActivityListener(listener);
+
+        await using var closedConn = new OracleConnection(_fixture.ConnectionString);
+        await using var openConn = new OracleConnection(_fixture.ConnectionString);
+        await openConn.OpenAsync();
+        await using var txRollback = (OracleTransaction)await openConn.BeginTransactionAsync();
+
+        Action closedAct = () => _store.BeginTransactionScope(closedConn, txRollback);
+        closedAct.Should().Throw<ArgumentException>();
+
+        var rbId = ProcessId.NewId();
+        var rbInstance = ProcessInstance<SampleOrderState>.Create(
+            rbId,
+            ProcessType.From("order.oracle.tx"),
+            ProcessVersion.Initial,
+            CorrelationId.From($"corr-rb-{rbId.Value:N}"),
+            new SampleOrderState("cust-rb", 10m, false),
+            DateTimeOffset.UtcNow);
+
+        using (_store.BeginTransactionScope(openConn, txRollback))
+        {
+            (await _store.SaveAsync(rbInstance)).Should().Be(ProcessSaveResult.Success);
+            (await _store.GetByIdAsync(rbId)).Should().NotBeNull();
+        }
+        await txRollback.RollbackAsync();
+        (await _store.GetByIdAsync(rbId)).Should().BeNull();
+
+        await using var txCommit = (OracleTransaction)await openConn.BeginTransactionAsync();
+        var cmId = ProcessId.NewId();
+        var cmCorr = CorrelationId.From($"corr-cm-{cmId.Value:N}");
+        var cmInstance = ProcessInstance<SampleOrderState>.Create(
+            cmId,
+            ProcessType.From("order.oracle.tx"),
+            ProcessVersion.Initial,
+            cmCorr,
+            new SampleOrderState("cust-cm", 20m, true),
+            DateTimeOffset.UtcNow);
+
+        using (_store.BeginTransactionScope(openConn, txCommit))
+        {
+            (await _store.SaveAsync(cmInstance)).Should().Be(ProcessSaveResult.Success);
+        }
+        await txCommit.CommitAsync();
+        (await _store.GetByCorrelationIdAsync(cmCorr)).Should().NotBeNull();
+
+        var beforeOpens = _store.ConnectionOpenCount;
+        await using (var outerScope = await _store.BeginConnectionScopeAsync())
+        {
+            outerScope.Should().NotBeNull();
+            await using var innerScope = await _store.BeginConnectionScopeAsync();
+            innerScope.Should().NotBeNull();
+
+            var parallelReads = await Task.WhenAll(
+                _store.GetByIdAsync(cmId).AsTask(),
+                _store.GetByIdAsync(cmId).AsTask(),
+                _store.GetByCorrelationIdAsync(cmCorr).AsTask());
+            parallelReads[0].Should().NotBeNull();
+        }
+        _store.ConnectionOpenCount.Should().BeGreaterThan(beforeOpens);
+
+        var overlongCorr = CorrelationId.From(new string('c', 129));
+        var overlongInst = ProcessInstance<SampleOrderState>.Create(
+            ProcessId.NewId(),
+            ProcessType.From("order.oracle"),
+            ProcessVersion.Initial,
+            overlongCorr,
+            new SampleOrderState("cust", 1m, false),
+            DateTimeOffset.UtcNow);
+        Func<Task> actLongSave = async () => await _store.SaveAsync(overlongInst);
+        await actLongSave.Should().ThrowAsync<ArgumentException>();
+        Func<Task> actLongLookup = async () => await _store.GetByCorrelationIdAsync(overlongCorr);
+        await actLongLookup.Should().ThrowAsync<ArgumentException>();
+
+        recordedSpans.Should().Contain(a =>
+            a.OperationName == "db.save" &&
+            Equals(a.GetTagItem("db.system"), "oracle") &&
+            Equals(a.GetTagItem("db.collection.name"), "PROCESS_INSTANCES") &&
+            Equals(a.GetTagItem("process.id"), cmId.Value.ToString()) &&
+            Equals(a.GetTagItem("process.revision"), 1L));
+        recordedSpans.Should().Contain(a =>
+            a.OperationName == "db.get_by_id" &&
+            Equals(a.GetTagItem("db.system"), "oracle") &&
+            Equals(a.GetTagItem("db.collection.name"), "PROCESS_INSTANCES") &&
+            Equals(a.GetTagItem("process.id"), cmId.Value.ToString()));
     }
 }

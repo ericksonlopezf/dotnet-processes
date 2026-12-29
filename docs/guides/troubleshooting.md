@@ -45,7 +45,7 @@ var result = await coordinator.ExecuteAsync(
     handler: saga,
     correlation: new MyCorrelation(),
     eventMessage: @event,
-    initialStateFactory: e => new MySagaState(...),
+    initialStateFactory: e => new MySagaState(e.Id),
     canInitiate: true);   // ← must be true for the first event
 ```
 
@@ -62,12 +62,12 @@ For subsequent events, `canInitiate: false` is correct — the instance must alr
 **Resolution**: Use `SystemTextJsonProcessStateSerializer` with a registered `JsonSerializerContext`:
 
 ```csharp
+services.AddSystemTextJsonProcessStateSerializer<MyState>(
+    jsonTypeInfo: MySerializerContext.Default.MyState);
+
 [JsonSerializable(typeof(MyState))]
 [JsonSerializable(typeof(CompensationStep[]))]
 internal partial class MySerializerContext : JsonSerializerContext { }
-
-services.AddSystemTextJsonProcessStateSerializer<MyState>(
-    jsonTypeInfo: MySerializerContext.Default.MyState);
 ```
 
 ---
@@ -82,7 +82,7 @@ services.AddSystemTextJsonProcessStateSerializer<MyState>(
 
 1. Add package reference:
    ```xml
-   <PackageReference Include="EricksonLopez.Processes.Generator" Version="x.y.z">
+   <PackageReference Include="EricksonLopez.Processes.Generator">
      <PrivateAssets>all</PrivateAssets>
      <IncludeAssets>runtime; build; native; contentfiles; analyzers; buildtransitive</IncludeAssets>
    </PackageReference>
@@ -107,7 +107,7 @@ public async Task MyTest()
 {
     var store = new InMemoryProcessStore<MyState>();
     var coordinator = new ProcessCoordinator<MyState>(store, new ProcessCoordinatorOptions());
-    // ...
+    Assert.NotNull(coordinator);
 }
 ```
 
@@ -127,16 +127,23 @@ public async Task MyTest()
 // Ensure the saga implements ICompensationHandler
 public sealed class MySaga :
     ISaga<MyState>,
-    ICompensationHandler<MyState>,   // ← must be present
+    ICompensationHandler<MyState>,   // <- must be present
     IProcessHandler<MyState, MyEvent>
 {
-    // Both HandleAsync and CompensateAsync must be implemented
-}
+    public ProcessType Type => ProcessType.From("my.saga");
+    public ProcessVersion Version => ProcessVersion.Initial;
 
-// Ensure compensationActions is not empty
-return ProcessTransitionResult<MyState>.Compensate(
-    state,
-    compensationActions: [new CompensationAction("StepName", payload)]);  // ← non-empty
+    public ValueTask<ProcessTransitionResult<MyState>> HandleAsync(
+        MyState state, MyEvent evt, ProcessContext ctx) =>
+        ValueTask.FromResult(
+            ProcessTransitionResult<MyState>.Compensate(
+                state,
+                compensationActions: [new CompensationAction("StepName", "payload")]));
+
+    public ValueTask<ProcessTransitionResult<MyState>> CompensateAsync(
+        MyState state, CompensationAction action, ProcessContext ctx) =>
+        ValueTask.FromResult(ProcessTransitionResult<MyState>.Compensated(state));
+}
 ```
 
 ---

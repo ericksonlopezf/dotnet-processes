@@ -76,15 +76,15 @@ public sealed class ProcessEffectDispatcher
 
 ```mermaid
 flowchart TD
-    E[Incoming Event] --> C[ProcessCoordinator.ExecuteAsync]
-    C --> S[Load State from IProcessStore]
-    S --> H[Pure Transition: State + Event -> Result]
-    H --> SV[Atomic CAS Save: Revision N -> N+1]
-    SV --> EF[ProcessExecutionResult.Effects]
-    
-    EF -->|ProcessEffect.Event| OB[EricksonLopez.Outbox]
-    EF -->|ProcessEffect.Command| MED[EricksonLopez.Mediator]
-    EF -->|ProcessEffect.ScheduleTimeout| TIM[Host TimeProvider / Scheduler]
+    E["Incoming Event"] --> C["ProcessCoordinator.ExecuteAsync"]
+    C --> S["Load State from IProcessStore"]
+    S --> H["Pure Transition: State + Event to Result"]
+    H --> SV["Atomic CAS Save: Revision N to N+1"]
+    SV --> EF["ProcessExecutionResult.Effects"]
+
+    EF -->|"ProcessEffect.Event"| OB["EricksonLopez.Outbox"]
+    EF -->|"ProcessEffect.Command"| MED["EricksonLopez.Mediator"]
+    EF -->|"ProcessEffect.ScheduleTimeout"| TIM["Host TimeProvider / Scheduler"]
 ```
 
 ---

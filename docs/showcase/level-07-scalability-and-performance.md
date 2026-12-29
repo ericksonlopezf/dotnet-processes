@@ -38,9 +38,7 @@ flowchart LR
 
 ## Showcase Execution
 
-Executable code:
-- `samples/EricksonLopez.Processes.Showcase/Level07_ScalabilityAndPerformance/Level07ThroughputDemo.cs`
-- `samples/EricksonLopez.Processes.Showcase/Level07_ScalabilityAndPerformance/Level07DiagnosticsDemo.cs`
+Executable code: `samples/EricksonLopez.Processes.Showcase/Levels/Level07_ScalabilityAndPerformance.cs`
 
 ```bash
 dotnet run --project samples/EricksonLopez.Processes.Showcase -- --level=7

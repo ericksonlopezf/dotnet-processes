@@ -269,5 +269,112 @@ function createMockCore() {
     console.log('✅ Test 8 Passed: Point 4 (Sub-break score) triggers conditional Stryker');
   }
 
-  console.log('\n🎉 ALL 8 TESTS PASSED SUCCESSFULLY!');
+  // Test 9: Fail-closed when compareCommits throws API error
+  {
+    const mockContext = {
+      repo: { owner: 'ericksonlopezf', repo: 'test-repo' },
+      sha: 'targetSha0009'
+    };
+    const freshDate = new Date().toISOString();
+    const mockGithub = {
+      rest: {
+        repos: {
+          listCommits: async () => ({
+            data: [{ sha: 'prevSha0009', commit: { committer: { date: freshDate } } }]
+          }),
+          getCombinedStatusForRef: async () => ({
+            data: {
+              statuses: [{
+                context: 'mutation-testing/stryker',
+                state: 'success',
+                description: 'Stryker: 100% - ✅ HIGH',
+                updated_at: freshDate
+              }]
+            }
+          }),
+          compareCommits: async () => {
+            throw new Error('HTTP 502 Bad Gateway');
+          }
+        },
+        actions: {
+          listWorkflowRuns: async () => ({ data: { workflow_runs: [] } })
+        }
+      }
+    };
+
+    const mockCore = createMockCore();
+    const result = await verifyMutationGate({ github: mockGithub, context: mockContext, core: mockCore });
+    assert.strictEqual(result.needsStryker, true, 'compareCommits error must fail closed');
+    assert.strictEqual(result.canProceed, false);
+    console.log('✅ Test 9 Passed: compareCommits API failure fails closed');
+  }
+
+  // Test 10: Latest failed workflow run must NOT be bypassed by an older successful run
+  {
+    const mockContext = {
+      repo: { owner: 'ericksonlopezf', repo: 'test-repo' },
+      sha: 'latestFailedSha'
+    };
+    const freshDate = new Date().toISOString();
+    const mockGithub = {
+      rest: {
+        repos: {
+          listCommits: async () => ({ data: [] }),
+          getCombinedStatusForRef: async () => ({ data: { statuses: [] } })
+        },
+        actions: {
+          listWorkflowRuns: async () => ({
+            data: {
+              workflow_runs: [
+                { id: 202, head_sha: 'latestFailedSha', conclusion: 'failure', updated_at: freshDate },
+                { id: 101, head_sha: 'latestFailedSha', conclusion: 'success', updated_at: freshDate }
+              ]
+            }
+          })
+        }
+      }
+    };
+
+    const mockCore = createMockCore();
+    const result = await verifyMutationGate({ github: mockGithub, context: mockContext, core: mockCore });
+    assert.strictEqual(result.needsStryker, true, 'Latest failed workflow run must require re-running Stryker');
+    assert.strictEqual(result.canProceed, false);
+    console.log('✅ Test 10 Passed: Latest failed workflow run is never bypassed by older green run');
+  }
+
+  // Test 11: Missing or invalid timestamp fails closed
+  {
+    const mockContext = {
+      repo: { owner: 'ericksonlopezf', repo: 'test-repo' },
+      sha: 'noDateSha'
+    };
+    const mockGithub = {
+      rest: {
+        repos: {
+          listCommits: async () => ({ data: [{ sha: 'noDateSha' }] }),
+          getCombinedStatusForRef: async () => ({
+            data: {
+              statuses: [{
+                context: 'mutation-testing/stryker',
+                state: 'success',
+                description: 'Stryker: 100% - ✅ HIGH',
+                updated_at: 'not-a-valid-date'
+              }]
+            }
+          })
+        },
+        actions: {
+          listWorkflowRuns: async () => ({ data: { workflow_runs: [] } })
+        }
+      }
+    };
+
+    const mockCore = createMockCore();
+    const result = await verifyMutationGate({ github: mockGithub, context: mockContext, core: mockCore });
+    assert.strictEqual(result.needsStryker, true, 'Invalid timestamp must fail closed');
+    assert.strictEqual(result.canProceed, false);
+    console.log('✅ Test 11 Passed: Invalid timestamp fails closed');
+  }
+
+  console.log('\n🎉 ALL 11 TESTS PASSED SUCCESSFULLY!');
 })();

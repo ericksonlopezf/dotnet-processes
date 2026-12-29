@@ -13,6 +13,8 @@ using EricksonLopez.Processes.SystemTextJson;
 using Microsoft.Data.Sqlite;
 using Xunit;
 
+[assembly: CollectionBehavior(DisableTestParallelization = true)]
+
 namespace EricksonLopez.Processes.Tests;
 
 public sealed record AuditState(string Value, int Step) : IProcessState;
@@ -22,9 +24,6 @@ internal sealed partial class AuditJsonContext : JsonSerializerContext
 {
 }
 
-/// <summary>
-/// Adversarial audit regression tests reproducing critical architecture, security, and concurrency flaws.
-/// </summary>
 public sealed class AdversarialAuditTests : IAsyncDisposable
 {
     private readonly string _dbPath;
@@ -68,6 +67,7 @@ public sealed class AdversarialAuditTests : IAsyncDisposable
                 Revision INTEGER NOT NULL,
                 CorrelationId TEXT NOT NULL,
                 StatePayload TEXT NOT NULL,
+                RecordedCompensations TEXT NOT NULL DEFAULT '[]',
                 CreatedAt TEXT NOT NULL,
                 UpdatedAt TEXT NOT NULL,
                 CompletedAt TEXT NULL

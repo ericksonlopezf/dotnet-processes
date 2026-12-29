@@ -19,7 +19,7 @@ public interface IMediatorProcessDispatcher
     /// <param name="effects">The collection of process effects to dispatch.</param>
     /// <param name="processId">The unique process identifier.</param>
     /// <param name="cancellationToken">A token that can be used to cancel the asynchronous operation.</param>
-    /// <returns>A value task representing the asynchronous operation.</returns>
+    /// <returns>A <see cref="ValueTask"/> representing the asynchronous (or synchronously completed) dispatch operation.</returns>
     ValueTask DispatchEffectsAsync(
         IEnumerable<ProcessEffect> effects,
         ProcessId processId,
@@ -31,7 +31,7 @@ public interface IMediatorProcessDispatcher
     /// <param name="effect">The process effect to dispatch.</param>
     /// <param name="processId">The unique process identifier.</param>
     /// <param name="cancellationToken">A token that can be used to cancel the asynchronous operation.</param>
-    /// <returns>A value task representing the asynchronous operation.</returns>
+    /// <returns>A <see cref="ValueTask"/> representing the asynchronous (or synchronously completed) dispatch operation.</returns>
     ValueTask DispatchEffectAsync(
         ProcessEffect effect,
         ProcessId processId,

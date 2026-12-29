@@ -8,7 +8,9 @@ using System.Threading;
 using System.Threading.Tasks;
 using EricksonLopez.Processes;
 using EricksonLopez.Processes.Abstractions;
+using EricksonLopez.Processes.DependencyInjection;
 using EricksonLopez.Processes.SystemTextJson;
+using Microsoft.Extensions.DependencyInjection;
 
 namespace NativeAotSample;
 
@@ -24,8 +26,10 @@ public sealed record PaymentWorkflowState(
 
 public sealed record AuthorizePaymentEvent(Guid PaymentId, decimal Amount);
 public sealed record SettlePaymentEvent(Guid PaymentId);
+public sealed record PaymentHoldReceipt(string HoldReference, decimal HeldAmount);
 
 [JsonSerializable(typeof(PaymentWorkflowState))]
+[JsonSerializable(typeof(PaymentHoldReceipt))]
 [JsonSerializable(typeof(ProcessId))]
 [JsonSerializable(typeof(ProcessType))]
 [JsonSerializable(typeof(ProcessVersion))]
@@ -127,6 +131,34 @@ public static class Program
         var restored = serializer.Deserialize(bytes);
 
         Console.WriteLine($"AOT Serialized & Restored State PaymentId: {restored.PaymentId}, Settled: {restored.IsCompleted}");
+
+        // Test AOT CompositeCorrelationKey, DI container, and structured CompensationStep JSON round-trip
+        var compositeKey = CompositeCorrelationKey.Create("tenant:acme", "ORD-2026-01");
+        Span<char> spanBuf = stackalloc char[128];
+        if (!compositeKey.TryFormat(spanBuf, out var written, default, null) ||
+            !CompositeCorrelationKey.TryParse(spanBuf[..written], null, out var parsedKey) ||
+            parsedKey != compositeKey)
+        {
+            throw new InvalidOperationException("Native AOT CompositeCorrelationKey span round-trip failed.");
+        }
+
+        CompensationStepJsonSerializer.RegisterSerializerOptions(AppJsonContext.Default.Options);
+        var stepJson = CompensationStepJsonSerializer.Serialize(
+            [CompensationStep.Create("HoldFunds", new PaymentHoldReceipt("HOLD-01", 89.95m), DateTimeOffset.UnixEpoch)]);
+        var hydratedStep = CompensationStepJsonSerializer.Deserialize(stepJson)[0];
+        var extractedReceipt = hydratedStep.ExtractPayload<PaymentHoldReceipt>();
+        if (extractedReceipt.HoldReference != "HOLD-01" || extractedReceipt.HeldAmount != 89.95m)
+        {
+            throw new InvalidOperationException("Native AOT CompensationStep typed payload round-trip failed.");
+        }
+
+        var services = new ServiceCollection();
+        services.AddProcesses();
+        services.AddSingleton<IProcessStore<PaymentWorkflowState>>(store);
+        services.AddProcessCoordinator<PaymentWorkflowState>();
+        using var provider = services.BuildServiceProvider();
+        _ = provider.GetRequiredService<IProcessCoordinator<PaymentWorkflowState>>();
+
         Console.WriteLine("Native AOT Execution Complete — 100% Zero Reflection.");
         Console.WriteLine("=========================================================");
     }

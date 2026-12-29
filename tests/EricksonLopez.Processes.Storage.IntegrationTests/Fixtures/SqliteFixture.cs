@@ -6,17 +6,11 @@ using Xunit;
 
 namespace EricksonLopez.Processes.Storage.IntegrationTests.Fixtures;
 
-/// <summary>
-/// Manages an in-memory SQLite shared-cache instance for integration testing.
-/// </summary>
 public sealed class SqliteFixture : IAsyncLifetime, IDisposable
 {
     private readonly string _dbName = $"ProcessStore_{Guid.NewGuid():N}";
     private SqliteConnection? _keepAliveConnection;
 
-    /// <summary>
-    /// Gets the SQLite connection string.
-    /// </summary>
     public string ConnectionString => $"Data Source={_dbName};Mode=Memory;Cache=Shared";
 
     public async Task InitializeAsync()
@@ -33,6 +27,7 @@ public sealed class SqliteFixture : IAsyncLifetime, IDisposable
                 Revision INTEGER NOT NULL,
                 CorrelationId TEXT NOT NULL,
                 StatePayload TEXT NOT NULL,
+                RecordedCompensations TEXT NOT NULL DEFAULT '[]',
                 CreatedAt TEXT NOT NULL,
                 UpdatedAt TEXT NOT NULL,
                 CompletedAt TEXT NULL

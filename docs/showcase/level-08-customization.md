@@ -28,20 +28,16 @@
 
 ```mermaid
 flowchart LR
-    INST["ProcessInstance&lt;TState&gt; (Domain)"] -->|Serializes State to byte[]| ADAPT["Storage Adapter"]
-    ADAPT -->|Creates| REC["ProcessStateRecord (Relational Row)"]
-    REC -->|Deserializes State| INST
+    INST["ProcessInstance&lt;TState&gt; (Domain)"] -->|"Serializes State to byte[]"| ADAPT["Storage Adapter"]
+    ADAPT -->|"Creates"| REC["ProcessStateRecord (Relational Row)"]
+    REC -->|"Deserializes State"| INST
 ```
 
 ---
 
 ## Showcase Execution
 
-Executable code:
-- `samples/EricksonLopez.Processes.Showcase/Level08_Customization/Level08CustomStoreDemo.cs`
-- `samples/EricksonLopez.Processes.Showcase/Level08_Customization/Level08CustomSerializerDemo.cs`
-- `samples/EricksonLopez.Processes.Showcase/Level08_Customization/Level08SnapshotRepositoryDemo.cs`
-- `samples/EricksonLopez.Processes.Showcase/Level08_Customization/Level08ProcessStateRecordDemo.cs`
+Executable code: `samples/EricksonLopez.Processes.Showcase/Levels/Level08_Customization.cs`
 
 ```bash
 dotnet run --project samples/EricksonLopez.Processes.Showcase -- --level=8

@@ -146,7 +146,6 @@ public class ProcessStateAndInstanceTests
     [InlineData(ProcessStatus.Running)]
     [InlineData(ProcessStatus.Suspended)]
     [InlineData(ProcessStatus.Compensating)]
-    [InlineData(ProcessStatus.Initialized)]
     public void ProcessInstance_Advance_ToNonTerminalStatus_ShouldKeepCompletedAtNull(ProcessStatus nonTerminalStatus)
     {
         var id = ProcessId.NewId();

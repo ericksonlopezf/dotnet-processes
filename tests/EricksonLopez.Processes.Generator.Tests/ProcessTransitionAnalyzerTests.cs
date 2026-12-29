@@ -50,7 +50,7 @@ public class ProcessTransitionAnalyzerTests
         var analyzer = new ProcessTransitionAnalyzer();
         var diagnostics = analyzer.SupportedDiagnostics;
 
-        diagnostics.Should().HaveCount(2);
+        diagnostics.Should().HaveCount(3);
 
         var missingInitial = diagnostics.Single(d => d.Id == ProcessTransitionAnalyzer.DiagnosticIdMissingInitialState);
         missingInitial.Title.ToString(System.Globalization.CultureInfo.InvariantCulture).Should().Be("Process definition missing initial state handler");
@@ -67,6 +67,78 @@ public class ProcessTransitionAnalyzerTests
         missingComp.DefaultSeverity.Should().Be(DiagnosticSeverity.Info);
         missingComp.IsEnabledByDefault.Should().BeTrue();
         missingComp.Description.ToString(System.Globalization.CultureInfo.InvariantCulture).Should().Be("Compensating actions are recommended for all saga definitions to ensure fault tolerance.");
+
+        var deadEndState = diagnostics.Single(d => d.Id == ProcessTransitionAnalyzer.DiagnosticIdDeadEndState);
+        deadEndState.Title.ToString(System.Globalization.CultureInfo.InvariantCulture).Should().Be("Process definition contains dead-end or unreachable terminal state");
+        deadEndState.MessageFormat.ToString(System.Globalization.CultureInfo.InvariantCulture).Should().Be("Process '{0}' defines non-terminal state transitions without a reachable terminal transition (Complete, Fail, or Compensated)");
+        deadEndState.Category.Should().Be("Design");
+        deadEndState.DefaultSeverity.Should().Be(DiagnosticSeverity.Warning);
+        deadEndState.IsEnabledByDefault.Should().BeTrue();
+    }
+
+    [Fact]
+    public async Task ProcessDefinition_WithOnlyNonTerminalTransitions_ShouldReportPROC003()
+    {
+        const string source = @"
+using System.Threading.Tasks;
+using EricksonLopez.Processes.Abstractions;
+
+namespace MyTest;
+
+public sealed record OrderState(string Id) : IProcessState;
+public sealed record OrderCreated(string Id);
+
+[ProcessDefinition(""order.deadend"", 1)]
+public class DeadEndOrderProcess
+{
+    [ProcessHandler]
+    public ValueTask<ProcessTransitionResult<OrderState>> HandleAsync(OrderState state, OrderCreated evt, ProcessContext ctx)
+    {
+        return ValueTask.FromResult(ProcessTransitionResult<OrderState>.Continue(state));
+    }
+}
+";
+        var diagnostics = await RunAnalyzerAsync(source);
+
+        diagnostics.Should().ContainSingle(d => d.Id == ProcessTransitionAnalyzer.DiagnosticIdDeadEndState);
+        var diagnostic = diagnostics.Single(d => d.Id == ProcessTransitionAnalyzer.DiagnosticIdDeadEndState);
+        diagnostic.Severity.Should().Be(DiagnosticSeverity.Warning);
+        diagnostic.GetMessage(System.Globalization.CultureInfo.InvariantCulture)
+            .Should().Be("Process 'DeadEndOrderProcess' defines non-terminal state transitions without a reachable terminal transition (Complete, Fail, or Compensated)");
+    }
+
+    [Fact]
+    public async Task ProcessDefinition_WithReachableTerminalTransition_ShouldNotReportPROC003()
+    {
+        const string source = @"
+using System.Threading.Tasks;
+using EricksonLopez.Processes.Abstractions;
+
+namespace MyTest;
+
+public sealed record OrderState(string Id) : IProcessState;
+public sealed record OrderCreated(string Id);
+public sealed record OrderCompleted(string Id);
+
+[ProcessDefinition(""order.complete"", 1)]
+public class CompleteOrderProcess
+{
+    [ProcessHandler]
+    public ValueTask<ProcessTransitionResult<OrderState>> HandleCreatedAsync(OrderState state, OrderCreated evt, ProcessContext ctx)
+    {
+        return ValueTask.FromResult(ProcessTransitionResult<OrderState>.Continue(state));
+    }
+
+    [ProcessHandler]
+    public ValueTask<ProcessTransitionResult<OrderState>> HandleCompletedAsync(OrderState state, OrderCompleted evt, ProcessContext ctx)
+    {
+        return ValueTask.FromResult(ProcessTransitionResult<OrderState>.Complete(state));
+    }
+}
+";
+        var diagnostics = await RunAnalyzerAsync(source);
+
+        diagnostics.Should().NotContain(d => d.Id == ProcessTransitionAnalyzer.DiagnosticIdDeadEndState);
     }
 
     [Fact]

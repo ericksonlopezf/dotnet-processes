@@ -59,10 +59,6 @@ public class SourceGeneratorTests
         return (outputCompilation, driver.GetRunResult());
     }
 
-    /// <summary>
-    /// Helper to get compilation errors for only the registry file (not the DI extension which requires
-    /// Microsoft.Extensions.DependencyInjection full package for AddSingleton extension method).
-    /// </summary>
     private static Diagnostic[] GetRegistryCompilationErrors(Compilation compilation) =>
         compilation.GetDiagnostics()
             .Where(d => d.Severity == DiagnosticSeverity.Error
@@ -100,13 +96,15 @@ public class SampleOrderProcess
 namespace EricksonLopez.Processes.Generated;
 
 /// <summary>
-/// Generated compile-time registration metadata and helpers for discovered processes and sagas.
+/// Provides generated compile-time registration metadata and helpers for discovered processes and sagas.
 /// </summary>
 public static class GeneratedProcessRegistry
 {
     /// <summary>
     /// Populates the process registry with all discovered process definitions at compile time.
     /// </summary>
+    /// <param name=""registry"">The <see cref=""global::EricksonLopez.Processes.ProcessRegistry""/> to populate.</param>
+    /// <exception cref=""global::System.ArgumentNullException""><paramref name=""registry""/> is <see langword=""null""/>.</exception>
     public static void RegisterDiscoveredProcesses(global::EricksonLopez.Processes.ProcessRegistry registry)
     {
         if (registry is null) throw new global::System.ArgumentNullException(nameof(registry));
@@ -119,6 +117,7 @@ public static class GeneratedProcessRegistry
     /// <summary>
     /// Creates and populates a new process registry with all discovered process definitions.
     /// </summary>
+    /// <returns>A populated <see cref=""global::EricksonLopez.Processes.ProcessRegistry""/> instance.</returns>
     public static global::EricksonLopez.Processes.ProcessRegistry CreateRegistry()
     {
         var registry = new global::EricksonLopez.Processes.ProcessRegistry();
@@ -163,35 +162,44 @@ public class SampleOrderProcess
 namespace EricksonLopez.Processes.Generated;
 
 /// <summary>
-/// Generated compile-time dependency injection extension methods for EricksonLopez.Processes.
-/// Provides zero-reflection, AOT-safe registration of all discovered process definitions.
+/// Provides generated compile-time dependency injection extension methods for <c>EricksonLopez.Processes</c>.
 /// </summary>
+/// <remarks>
+/// Enables zero-reflection, Native AOT-safe registration of all compile-time discovered process definitions.
+/// </remarks>
 public static class GeneratedProcessRegistryExtensions
 {
     /// <summary>
     /// Registers all compile-time discovered process and saga definitions into the process registry.
-    /// Call this during application startup to populate <see cref=""global::EricksonLopez.Processes.IProcessRegistry""/> without runtime reflection.
     /// </summary>
     /// <remarks>
-    /// This method was generated at compile time and registers 1 process definition(s):
-    /// <br/>• <c>order.fulfillment</c> (v1)
+    /// <para>
+    /// Call this method during application startup to populate <see cref=""global::EricksonLopez.Processes.IProcessRegistry""/>
+    /// as a singleton without runtime reflection.
+    /// </para>
+    /// <para>Registers 1 compile-time discovered process definition(s):</para>
+    /// <list type=""bullet"">
+    /// <item><description><c>order.fulfillment</c> (v1)</description></item>
+    /// </list>
     /// </remarks>
     /// <param name=""services"">The <see cref=""global::Microsoft.Extensions.DependencyInjection.IServiceCollection""/> to configure.</param>
-    /// <returns>The same <see cref=""global::Microsoft.Extensions.DependencyInjection.IServiceCollection""/> for chaining.</returns>
+    /// <returns>The same <see cref=""global::Microsoft.Extensions.DependencyInjection.IServiceCollection""/> instance for method chaining.</returns>
+    /// <exception cref=""global::System.ArgumentNullException""><paramref name=""services""/> is <see langword=""null""/>.</exception>
     public static global::Microsoft.Extensions.DependencyInjection.IServiceCollection AddGeneratedProcesses(
         this global::Microsoft.Extensions.DependencyInjection.IServiceCollection services)
     {
         global::System.ArgumentNullException.ThrowIfNull(services);
 
-        services.AddSingleton<global::EricksonLopez.Processes.ProcessRegistry>(static _ =>
+        global::Microsoft.Extensions.DependencyInjection.ServiceCollectionServiceExtensions.AddSingleton<global::EricksonLopez.Processes.ProcessRegistry>(services, static _ =>
         {
             var registry = new global::EricksonLopez.Processes.ProcessRegistry();
             GeneratedProcessRegistry.RegisterDiscoveredProcesses(registry);
             return registry;
         });
 
-        services.AddSingleton<global::EricksonLopez.Processes.IProcessRegistry>(
-            static sp => sp.GetRequiredService<global::EricksonLopez.Processes.ProcessRegistry>());
+        global::Microsoft.Extensions.DependencyInjection.ServiceCollectionServiceExtensions.AddSingleton<global::EricksonLopez.Processes.IProcessRegistry>(
+            services,
+            static sp => global::Microsoft.Extensions.DependencyInjection.ServiceProviderServiceExtensions.GetRequiredService<global::EricksonLopez.Processes.ProcessRegistry>(sp));
 
         return services;
     }
@@ -243,7 +251,7 @@ public class SagaLong { }
     public void Generator_ShouldHandleSingleArgumentAttributeWithoutVersion_LengthCheckBoundary()
     {
         const string userSource = @"
-namespace MySampleApp;
+namespace EricksonLopez.Processes.Abstractions;
 
 public class ProcessDefinitionAttribute : System.Attribute
 {
@@ -341,7 +349,7 @@ public class GlobalProcess
     public void Generator_ShouldFallbackToClassName_WhenAttributeHasNoArguments()
     {
         const string userSource = @"
-namespace MySampleApp;
+namespace EricksonLopez.Processes.Abstractions;
 
 public class ProcessDefinitionAttribute : System.Attribute {}
 
@@ -464,36 +472,45 @@ public class OrderSaga { }
 namespace EricksonLopez.Processes.Generated;
 
 /// <summary>
-/// Generated compile-time dependency injection extension methods for EricksonLopez.Processes.
-/// Provides zero-reflection, AOT-safe registration of all discovered process definitions.
+/// Provides generated compile-time dependency injection extension methods for <c>EricksonLopez.Processes</c>.
 /// </summary>
+/// <remarks>
+/// Enables zero-reflection, Native AOT-safe registration of all compile-time discovered process definitions.
+/// </remarks>
 public static class GeneratedProcessRegistryExtensions
 {
     /// <summary>
     /// Registers all compile-time discovered process and saga definitions into the process registry.
-    /// Call this during application startup to populate <see cref=""global::EricksonLopez.Processes.IProcessRegistry""/> without runtime reflection.
     /// </summary>
     /// <remarks>
-    /// This method was generated at compile time and registers 2 process definition(s):
-    /// <br/>• <c>payment.process</c> (v1)
-    /// <br/>• <c>order.saga</c> (v2)
+    /// <para>
+    /// Call this method during application startup to populate <see cref=""global::EricksonLopez.Processes.IProcessRegistry""/>
+    /// as a singleton without runtime reflection.
+    /// </para>
+    /// <para>Registers 2 compile-time discovered process definition(s):</para>
+    /// <list type=""bullet"">
+    /// <item><description><c>payment.process</c> (v1)</description></item>
+    /// <item><description><c>order.saga</c> (v2)</description></item>
+    /// </list>
     /// </remarks>
     /// <param name=""services"">The <see cref=""global::Microsoft.Extensions.DependencyInjection.IServiceCollection""/> to configure.</param>
-    /// <returns>The same <see cref=""global::Microsoft.Extensions.DependencyInjection.IServiceCollection""/> for chaining.</returns>
+    /// <returns>The same <see cref=""global::Microsoft.Extensions.DependencyInjection.IServiceCollection""/> instance for method chaining.</returns>
+    /// <exception cref=""global::System.ArgumentNullException""><paramref name=""services""/> is <see langword=""null""/>.</exception>
     public static global::Microsoft.Extensions.DependencyInjection.IServiceCollection AddGeneratedProcesses(
         this global::Microsoft.Extensions.DependencyInjection.IServiceCollection services)
     {
         global::System.ArgumentNullException.ThrowIfNull(services);
 
-        services.AddSingleton<global::EricksonLopez.Processes.ProcessRegistry>(static _ =>
+        global::Microsoft.Extensions.DependencyInjection.ServiceCollectionServiceExtensions.AddSingleton<global::EricksonLopez.Processes.ProcessRegistry>(services, static _ =>
         {
             var registry = new global::EricksonLopez.Processes.ProcessRegistry();
             GeneratedProcessRegistry.RegisterDiscoveredProcesses(registry);
             return registry;
         });
 
-        services.AddSingleton<global::EricksonLopez.Processes.IProcessRegistry>(
-            static sp => sp.GetRequiredService<global::EricksonLopez.Processes.ProcessRegistry>());
+        global::Microsoft.Extensions.DependencyInjection.ServiceCollectionServiceExtensions.AddSingleton<global::EricksonLopez.Processes.IProcessRegistry>(
+            services,
+            static sp => global::Microsoft.Extensions.DependencyInjection.ServiceProviderServiceExtensions.GetRequiredService<global::EricksonLopez.Processes.ProcessRegistry>(sp));
 
         return services;
     }
@@ -506,7 +523,7 @@ public static class GeneratedProcessRegistryExtensions
     public void Generator_ShouldFallbackToClassName_WhenFirstArgumentIsNotString()
     {
         const string userSource = @"
-namespace MySampleApp;
+namespace EricksonLopez.Processes.Abstractions;
 
 public class ProcessDefinitionAttribute : System.Attribute
 {
@@ -534,7 +551,7 @@ public class NonStringArgProcess { }
     public void Generator_ShouldFallbackToDefaultVersion_WhenSecondArgumentIsNotInt()
     {
         const string userSource = @"
-namespace MySampleApp;
+namespace EricksonLopez.Processes.Abstractions;
 
 public class ProcessDefinitionAttribute : System.Attribute
 {

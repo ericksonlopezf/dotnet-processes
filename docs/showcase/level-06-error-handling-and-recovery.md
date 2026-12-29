@@ -57,10 +57,7 @@ classDiagram
 
 ## Showcase Execution
 
-Executable code:
-- `samples/EricksonLopez.Processes.Showcase/Level06_ErrorHandlingAndRecovery/Level06CompensationFailureDemo.cs`
-- `samples/EricksonLopez.Processes.Showcase/Level06_ErrorHandlingAndRecovery/Level06InvalidTransitionDemo.cs`
-- `samples/EricksonLopez.Processes.Showcase/Level06_ErrorHandlingAndRecovery/Level06SaveResultsDemo.cs`
+Executable code: `samples/EricksonLopez.Processes.Showcase/Levels/Level06_ErrorHandlingAndRecovery.cs`
 
 ```bash
 dotnet run --project samples/EricksonLopez.Processes.Showcase -- --level=6

@@ -17,6 +17,10 @@
     <ProjectReference Include="..\..\src\EricksonLopez.Processes.Events\EricksonLopez.Processes.Events.csproj" />
     <ProjectReference Include="..\..\src\EricksonLopez.Processes.Mediator\EricksonLopez.Processes.Mediator.csproj" />
     <ProjectReference Include="..\..\src\EricksonLopez.Processes.Outbox\EricksonLopez.Processes.Outbox.csproj" />
+    <ProjectReference Include="..\..\src\EricksonLopez.Processes.DependencyInjection\EricksonLopez.Processes.DependencyInjection.csproj" />
+    <ProjectReference Include="..\..\src\EricksonLopez.Processes.Testing\EricksonLopez.Processes.Testing.csproj" />
+    <ProjectReference Include="..\..\src\EricksonLopez.Processes.Generator\EricksonLopez.Processes.Generator.csproj" />
+    <ProjectReference Include="..\..\src\EricksonLopez.Processes.Analyzers\EricksonLopez.Processes.Analyzers.csproj" />
   </ItemGroup>
 
   <ItemGroup>
@@ -27,7 +31,7 @@
       <PrivateAssets>all</PrivateAssets>
     </PackageReference>
     <PackageReference Include="AwesomeAssertions" />
-    <PackageReference Include="NetArchTest.Rules" />
+    <PackageReference Include="Microsoft.CodeAnalysis.CSharp" />
     <PackageReference Include="coverlet.collector">
       <IncludeAssets>runtime; build; native; contentfiles; analyzers; buildtransitive</IncludeAssets>
       <PrivateAssets>all</PrivateAssets>

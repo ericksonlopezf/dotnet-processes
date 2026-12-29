@@ -11,11 +11,11 @@
 
 ```mermaid
 flowchart TD
-    E[Incoming Event] --> C[ProcessCoordinator]
-    C --> CR[Extract ProcessId via IProcessCorrelation]
-    CR --> S[Load ProcessInstance from IProcessStore]
-    S --> H[Execute IProcessHandler.HandleAsync]
-    H --> TR[Compute ProcessTransitionResult]
-    TR --> SV[Save ProcessInstance with CAS Revision]
-    SV --> EF[Yield ProcessEffects to Caller / Outbox]
+    E["Incoming Event"] --> C["ProcessCoordinator"]
+    C --> CR["Extract ProcessId via IProcessCorrelation"]
+    CR --> S["Load ProcessInstance from IProcessStore"]
+    S --> H["Execute IProcessHandler.HandleAsync"]
+    H --> TR["Compute ProcessTransitionResult"]
+    TR --> SV["Save ProcessInstance with CAS Revision"]
+    SV --> EF["Yield ProcessEffects to Caller / Outbox"]
 ```

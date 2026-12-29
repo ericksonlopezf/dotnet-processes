@@ -8,10 +8,13 @@
     <ProjectReference Include="..\..\src\EricksonLopez.Processes\EricksonLopez.Processes.csproj" />
     <ProjectReference Include="..\..\src\EricksonLopez.Processes.Abstractions\EricksonLopez.Processes.Abstractions.csproj" />
     <ProjectReference Include="..\..\src\EricksonLopez.Processes.Outbox\EricksonLopez.Processes.Outbox.csproj" />
+    <ProjectReference Include="..\..\src\EricksonLopez.Processes.Storage.Sqlite\EricksonLopez.Processes.Storage.Sqlite.csproj" />
+    <ProjectReference Include="..\..\src\EricksonLopez.Processes.SystemTextJson\EricksonLopez.Processes.SystemTextJson.csproj" />
   </ItemGroup>
 
   <ItemGroup>
     <PackageReference Include="EricksonLopez.Outbox" />
+    <PackageReference Include="EricksonLopez.Outbox.Testing" />
     <PackageReference Include="Microsoft.NET.Test.Sdk" />
     <PackageReference Include="xunit" />
     <PackageReference Include="xunit.runner.visualstudio">

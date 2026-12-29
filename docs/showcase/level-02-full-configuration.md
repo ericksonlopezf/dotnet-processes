@@ -10,7 +10,7 @@
 - `services.AddProcessCoordinator<TState>(options => { ... })`: Coordinator registration with OCC options.
 - `ProcessCoordinatorOptions`:
   - `MaxConcurrencyRetries` (default: 3)
-  - `InitialBackoffDelay` (default: 50ms, applied as `InitialBackoffDelay * attempt`)
+  - `InitialBackoffDelay` (default: 50ms, applied via jittered exponential backoff `min(base * 2^attempt, max) + jitter`)
   - `MaxCompensations` (default: 100)
 - `ProcessContext`: Injected with `TimeProvider`, `CancellationToken`, `CausationId`, `MessageId`, and ambient metadata in `Items`.
 - Strongly-typed value objects (`ProcessId`, `CorrelationId`, `CausationId`, `MessageId`, `ProcessType`, `ProcessVersion`, `Revision`):
@@ -42,7 +42,7 @@ services.AddSingleton<TimeProvider>(TimeProvider.System);
 
 ## Showcase Execution
 
-Executable code: `samples/EricksonLopez.Processes.Showcase/Level02_FullConfiguration/Level02FullConfigurationDemo.cs`
+Executable code: `samples/EricksonLopez.Processes.Showcase/Levels/Level02_FullConfiguration.cs`
 ```bash
 dotnet run --project samples/EricksonLopez.Processes.Showcase -- --level=2
 ```

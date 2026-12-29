@@ -7,17 +7,11 @@ using Xunit;
 
 namespace EricksonLopez.Processes.Storage.SqlServer.Tests;
 
-/// <summary>
-/// Manages the shared Microsoft SQL Server Testcontainers instance lifecycle for integration testing.
-/// </summary>
 public sealed class MsSqlFixture : IAsyncLifetime
 {
     private readonly MsSqlContainer _mssql = new MsSqlBuilder("mcr.microsoft.com/mssql/server:2022-latest")
         .Build();
 
-    /// <summary>
-    /// Gets the connection string to the running SQL Server container.
-    /// </summary>
     public string ConnectionString => _mssql.GetConnectionString();
 
     public async Task InitializeAsync()
@@ -39,6 +33,7 @@ public sealed class MsSqlFixture : IAsyncLifetime
                     Revision BIGINT NOT NULL,
                     CorrelationId NVARCHAR(128) NOT NULL,
                     StatePayload NVARCHAR(MAX) NOT NULL,
+                    RecordedCompensations NVARCHAR(MAX) NOT NULL DEFAULT N'[]',
                     CreatedAt DATETIMEOFFSET NOT NULL,
                     UpdatedAt DATETIMEOFFSET NOT NULL,
                     CompletedAt DATETIMEOFFSET NULL
@@ -56,9 +51,6 @@ public sealed class MsSqlFixture : IAsyncLifetime
         await _mssql.DisposeAsync();
     }
 
-    /// <summary>
-    /// Restarts the container to simulate a database crash or connection drop.
-    /// </summary>
     public async Task RestartAsync()
     {
         await _mssql.StopAsync();

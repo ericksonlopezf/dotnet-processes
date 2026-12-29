@@ -375,6 +375,7 @@ public sealed class SqlServerProcessStoreTests : IClassFixture<MsSqlFixture>
                         Revision BIGINT NOT NULL,
                         CorrelationId NVARCHAR(128) NOT NULL,
                         StatePayload NVARCHAR(MAX) NOT NULL,
+                        RecordedCompensations NVARCHAR(MAX) NOT NULL DEFAULT '[]',
                         CreatedAt DATETIMEOFFSET NOT NULL,
                         UpdatedAt DATETIMEOFFSET NOT NULL,
                         CompletedAt DATETIMEOFFSET NULL
@@ -440,5 +441,114 @@ public sealed class SqlServerProcessStoreTests : IClassFixture<MsSqlFixture>
 
         var actEmptyConn = () => services.AddSqlServerProcessStore<SampleOrderState>("   ");
         actEmptyConn.Should().Throw<ArgumentException>().WithParameterName("connectionString");
+    }
+
+    [Fact]
+    public async Task BeginTransactionScope_ConnectionScope_TlsOptions_ActiveTracing_AndLengthGuards_AreVerified()
+    {
+        _store.QuotedTableName.Should().Be("[ProcessInstances]");
+
+        // SqlServerStorageOptions cross-platform TLS validation coverage
+        var opt = new SqlServerStorageOptions { ConnectionString = _fixture.ConnectionString, TableName = "dbo.ProcessInstances" };
+        opt.ConnectionString.Should().NotBeEmpty();
+        opt.TableName.Should().Be("dbo.ProcessInstances");
+        SqlServerStorageOptions.ValidateCrossPlatformTlsConfiguration("", NullLogger.Instance, simulateNonWindows: true).Should().BeFalse();
+        SqlServerStorageOptions.ValidateCrossPlatformTlsConfiguration("InvalidConnStringWithoutEquals", NullLogger.Instance, simulateNonWindows: true).Should().BeFalse();
+        SqlServerStorageOptions.ValidateCrossPlatformTlsConfiguration(
+            "Server=localhost;Database=Test;Encrypt=True;TrustServerCertificate=False;",
+            NullLogger.Instance,
+            simulateNonWindows: true).Should().BeTrue();
+
+        var recordedSpans = new System.Collections.Concurrent.ConcurrentBag<System.Diagnostics.Activity>();
+        using var listener = new System.Diagnostics.ActivityListener
+        {
+            ShouldListenTo = source => source.Name == "EricksonLopez.Processes",
+            Sample = (ref System.Diagnostics.ActivityCreationOptions<System.Diagnostics.ActivityContext> _) => System.Diagnostics.ActivitySamplingResult.AllDataAndRecorded,
+            ActivityStopped = a => recordedSpans.Add(a)
+        };
+        System.Diagnostics.ActivitySource.AddActivityListener(listener);
+
+        await using var closedConn = new SqlConnection(_fixture.ConnectionString);
+        await using var openConn = new SqlConnection(_fixture.ConnectionString);
+        await openConn.OpenAsync();
+        await using var txRollback = (SqlTransaction)await openConn.BeginTransactionAsync();
+
+        Action closedAct = () => _store.BeginTransactionScope(closedConn, txRollback);
+        closedAct.Should().Throw<ArgumentException>();
+
+        var rbId = ProcessId.NewId();
+        var rbInstance = ProcessInstance<SampleOrderState>.Create(
+            rbId,
+            ProcessType.From("order.mssql.tx"),
+            ProcessVersion.Initial,
+            CorrelationId.From($"corr-rb-{rbId.Value:N}"),
+            new SampleOrderState("cust-rb", 10m, false),
+            DateTimeOffset.UtcNow);
+
+        using (_store.BeginTransactionScope(openConn, txRollback))
+        {
+            (await _store.SaveAsync(rbInstance)).Should().Be(ProcessSaveResult.Success);
+            (await _store.GetByIdAsync(rbId)).Should().NotBeNull();
+        }
+        await txRollback.RollbackAsync();
+        (await _store.GetByIdAsync(rbId)).Should().BeNull();
+
+        await using var txCommit = (SqlTransaction)await openConn.BeginTransactionAsync();
+        var cmId = ProcessId.NewId();
+        var cmCorr = CorrelationId.From($"corr-cm-{cmId.Value:N}");
+        var cmInstance = ProcessInstance<SampleOrderState>.Create(
+            cmId,
+            ProcessType.From("order.mssql.tx"),
+            ProcessVersion.Initial,
+            cmCorr,
+            new SampleOrderState("cust-cm", 20m, true),
+            DateTimeOffset.UtcNow);
+
+        using (_store.BeginTransactionScope(openConn, txCommit))
+        {
+            (await _store.SaveAsync(cmInstance)).Should().Be(ProcessSaveResult.Success);
+        }
+        await txCommit.CommitAsync();
+        (await _store.GetByCorrelationIdAsync(cmCorr)).Should().NotBeNull();
+
+        var beforeOpens = _store.ConnectionOpenCount;
+        await using (var outerScope = await _store.BeginConnectionScopeAsync())
+        {
+            outerScope.Should().NotBeNull();
+            await using var innerScope = await _store.BeginConnectionScopeAsync();
+            innerScope.Should().NotBeNull();
+
+            var parallelReads = await Task.WhenAll(
+                _store.GetByIdAsync(cmId).AsTask(),
+                _store.GetByIdAsync(cmId).AsTask(),
+                _store.GetByCorrelationIdAsync(cmCorr).AsTask());
+            parallelReads[0].Should().NotBeNull();
+        }
+        _store.ConnectionOpenCount.Should().BeGreaterThan(beforeOpens);
+
+        var overlongCorr = CorrelationId.From(new string('c', 129));
+        var overlongInst = ProcessInstance<SampleOrderState>.Create(
+            ProcessId.NewId(),
+            ProcessType.From("order.mssql"),
+            ProcessVersion.Initial,
+            overlongCorr,
+            new SampleOrderState("cust", 1m, false),
+            DateTimeOffset.UtcNow);
+        Func<Task> actLongSave = async () => await _store.SaveAsync(overlongInst);
+        await actLongSave.Should().ThrowAsync<ArgumentException>();
+        Func<Task> actLongLookup = async () => await _store.GetByCorrelationIdAsync(overlongCorr);
+        await actLongLookup.Should().ThrowAsync<ArgumentException>();
+
+        recordedSpans.Should().Contain(a =>
+            a.OperationName == "db.save" &&
+            Equals(a.GetTagItem("db.system"), "mssql") &&
+            Equals(a.GetTagItem("db.collection.name"), "ProcessInstances") &&
+            Equals(a.GetTagItem("process.id"), cmId.Value.ToString()) &&
+            Equals(a.GetTagItem("process.revision"), 1L));
+        recordedSpans.Should().Contain(a =>
+            a.OperationName == "db.get_by_id" &&
+            Equals(a.GetTagItem("db.system"), "mssql") &&
+            Equals(a.GetTagItem("db.collection.name"), "ProcessInstances") &&
+            Equals(a.GetTagItem("process.id"), cmId.Value.ToString()));
     }
 }

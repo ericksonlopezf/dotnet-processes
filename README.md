@@ -5,14 +5,16 @@ High-performance, trimming-safe, and Native AOT-ready Process Manager and Saga o
 [![CI](https://img.shields.io/github/actions/workflow/status/ericksonlopezf/dotnet-processes/ci.yml?branch=main&style=for-the-badge&logo=githubactions&logoColor=white&label=CI)](https://github.com/ericksonlopezf/dotnet-processes/actions)
 [![Coverage](https://img.shields.io/codecov/c/github/ericksonlopezf/dotnet-processes?style=for-the-badge&logo=codecov&logoColor=white)](https://codecov.io/gh/ericksonlopezf/dotnet-processes)
 [![Quality Gate](https://img.shields.io/sonar/quality_gate/ericksonlopezf_dotnet-processes?server=https%3A%2F%2Fsonarcloud.io&style=for-the-badge&logo=sonarcloud&logoColor=white)](https://sonarcloud.io/summary/new_code?id=ericksonlopezf_dotnet-processes)
-[![Mutation Score](https://img.shields.io/badge/Mutation_Score-100%25-brightgreen?style=for-the-badge&logo=stryker&logoColor=white)](https://github.com/ericksonlopezf/dotnet-processes/blob/main/docs/ci-cd.md)
+[![Mutation Score](https://img.shields.io/badge/Mutation_Score-99.92%25-green?style=for-the-badge&logo=stryker&logoColor=white)](https://github.com/ericksonlopezf/dotnet-processes/blob/main/docs/ci-cd.md)
 [![NuGet](https://img.shields.io/nuget/v/EricksonLopez.Processes?style=for-the-badge&logo=nuget&logoColor=white&color=512BD4)](https://www.nuget.org/packages/EricksonLopez.Processes)
 [![NuGet Downloads](https://img.shields.io/nuget/dt/EricksonLopez.Processes?style=for-the-badge&logo=nuget&logoColor=white&color=004880)](https://www.nuget.org/packages/EricksonLopez.Processes)
 [![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg?style=for-the-badge)](https://github.com/ericksonlopezf/dotnet-processes/blob/main/LICENSE)
 [![.NET](https://img.shields.io/badge/.NET_10-512BD4?style=for-the-badge&logo=dotnet&logoColor=white)](https://dotnet.microsoft.com)
-[![NativeAOT](https://img.shields.io/badge/NativeAOT-Compatible-brightgreen?style=for-the-badge)](https://learn.microsoft.com/en-us/dotnet/core/deploying/native-aot)
+[![NativeAOT](https://img.shields.io/badge/NativeAOT-Partial_(SqlServer_%2F_Oracle_JIT)-yellow?style=for-the-badge)](https://learn.microsoft.com/en-us/dotnet/core/deploying/native-aot)
 
-`EricksonLopez.Processes` is an enterprise-grade, zero-reflection Process Manager and distributed Saga orchestration ecosystem engineered specifically for high-throughput, event-driven architectures in .NET 10+. It eliminates heavy in-memory workflow runtimes, distributed locking contention, and reflection overhead by combining deterministic Optimistic Concurrency Control (OCC / CAS with monotonic `Revision` tokens), zero-allocation value types, compile-time Roslyn source generation, multi-database persistence adapters, and native OpenTelemetry observability into an AOT-first foundation.
+---
+
+`EricksonLopez.Processes` is a zero-reflection Process Manager and distributed Saga orchestration library suite for `.NET 10+`. It eliminates heavy in-memory workflow runtimes, distributed locking contention, and reflection overhead by combining deterministic Optimistic Concurrency Control (OCC / CAS with monotonic `Revision` tokens), zero-allocation value types, compile-time Roslyn source generation, multi-database persistence adapters, and native OpenTelemetry observability into an AOT-first foundation (`Full` Native AOT across core, dispatchers, and 4 SQL stores; `Partial` on `Storage.SqlServer`; JIT-only on `Storage.Oracle`).
 
 ---
 
@@ -22,7 +24,7 @@ High-performance, trimming-safe, and Native AOT-ready Process Manager and Saga o
 - [Key Features](#-key-features)
 - [Ecosystem](#-ecosystem)
 - [Documentation](#-documentation)
-  - [Step-by-Step Interactive Showcase (Levels 00 to 10)](#-step-by-step-interactive-showcase-levels-00-to-10)
+  - [Step-by-Step Interactive Showcase (Levels 00 to 11)](#-step-by-step-interactive-showcase-levels-00-to-11)
   - [Technical Reference & Architecture Guides](#-technical-reference--architecture-guides)
 - [Installation](#-installation)
 - [Quick Start](#-quick-start)
@@ -58,6 +60,7 @@ High-performance, trimming-safe, and Native AOT-ready Process Manager and Saga o
   - [Ecosystem Responsibility Matrix](#ecosystem-responsibility-matrix)
   - [Storage Capabilities Matrix](#storage-capabilities-matrix)
 - [Architecture & Design Principles](#-architecture--design-principles)
+  - [Saga & Orchestration Invariants (a–e)](#saga--orchestration-invariants-ae)
   - [Clean Architecture & Layered Package Boundaries](#clean-architecture--layered-package-boundaries)
   - [Coordinator OCC Execution Loop](#coordinator-occ-execution-loop)
   - [Process Lifecycle Finite State Machine](#process-lifecycle-finite-state-machine)
@@ -84,9 +87,9 @@ Building stateful workflows, distributed sagas, and multi-step business coordina
 ### How `EricksonLopez.Processes` Solves This
 
 - **Persist State, Never the Runtime**: Workflows do not stay resident in memory. Upon an incoming event trigger, the instance state hydrates from durable storage, applies pure deterministic transitions, persists state via atomic CAS tokens (`Revision`), emits outbound intent effects (commands/events), and suspends or completes.
-- **Lock-Free Optimistic Concurrency Control (OCC CAS)**: State transitions use atomic monotonic `Revision` tokens with automatic linear/exponential backoff retry loops, achieving sub-microsecond state transitions in the in-memory coordination path (without network I/O) under high concurrency without database locks.
+- **Lock-Free Optimistic Concurrency Control (OCC CAS)**: State transitions use atomic monotonic `Revision` tokens with automatic jittered exponential backoff retry loops, achieving sub-microsecond state transitions in the in-memory coordination path (without network I/O) under high concurrency without database locks.
 - **First-Class Reverse-Order Compensation (LIFO)**: Compensating actions are recorded alongside forward steps with immutable payloads and dispatched sequentially in reverse order (`Compensating` -> `Compensated` or `Failed`).
-- **100% Native AOT & Trimming Compliance**: Zero runtime reflection. Roslyn Incremental Source Generators register process definitions and build DI tables at compile time, accompanied by Roslyn Analyzers enforcing transition correctness.
+- **Native AOT & Trimming Discipline**: Zero runtime reflection in core and dispatchers. Roslyn Incremental Source Generators register process definitions and build DI tables at compile time, accompanied by Roslyn Analyzers enforcing transition correctness (`Full` AOT on 12 `net10.0` packages; `Partial` on `Storage.SqlServer` via `EX-AOT-PARTIAL`; JIT-only on `Storage.Oracle` via `BC-019`).
 - **Pure Domain Isolation (Clean Architecture)**: The core domain and abstractions have **zero external dependencies**. Workflows produce pure side-effect intents (`ProcessEffect.Command`, `ProcessEffect.Event`, `ProcessEffect.Timeout`), leaving network transport and broker dispatching to dedicated perimeter adapters.
 
 ---
@@ -97,10 +100,10 @@ Building stateful workflows, distributed sagas, and multi-step business coordina
 - 🔒 **Deterministic Optimistic Concurrency Control**: Monotonic revision tokens prevent lost updates across concurrent workers without distributed locking.
 - 🔄 **Explicit Reverse-Order Compensation Engine**: Full support for distributed sagas with automated LIFO compensation rollbacks and failure escalation.
 - ⚙️ **Compile-Time Roslyn Source Generator**: Auto-discovers `[ProcessDefinition]` and `[SagaDefinition]` classes to generate AOT-safe dependency injection extensions (`AddGeneratedProcesses()`).
-- 🛡️ **Roslyn Diagnostic Analyzers**: Real-time compile-time inspection verifying state machine completeness (`PROC001`) and compensation coverage (`PROC002`).
+- 🛡️ **Roslyn Diagnostic Analyzers**: Real-time compile-time inspection verifying state machine completeness (`PROC001`), compensation coverage (`PROC002`), and dead-end state detection (`PROC003`).
 - 📊 **Deep OpenTelemetry Observability**: Built-in `ActivitySource` tracing and `System.Diagnostics.Metrics` reporting total executions, OCC retry counts, effect emissions, and execution latency.
 - 🗄️ **Multi-Database Persistent Adapters**: Production-ready storage adapters for PostgreSQL (JSONB), SQL Server, SQLite, MySQL, MariaDB, and Oracle.
-- 🔌 **Seamless Ecosystem Integrations**: Native bridge packages for `EricksonLopez.Events`, `EricksonLopez.Mediator`, and `EricksonLopez.Outbox`.
+- 🔌 **Ecosystem Integrations**: Native bridge packages for `EricksonLopez.Events`, `EricksonLopez.Mediator`, and `EricksonLopez.Outbox`.
 - 🧬 **Zero-Downtime Schema Evolution**: Fluent `ProcessStateMigrationPipeline` for deterministic version upgrades across evolving state schemas.
 
 ---
@@ -118,7 +121,7 @@ Building stateful workflows, distributed sagas, and multi-step business coordina
 | [`EricksonLopez.Processes.Events`](https://www.nuget.org/packages/EricksonLopez.Processes.Events) | [![NuGet](https://img.shields.io/nuget/v/EricksonLopez.Processes.Events?style=flat-square)](https://www.nuget.org/packages/EricksonLopez.Processes.Events) | Event dispatching integration bridging process manager effects to `EricksonLopez.Events.Contracts`. |
 | [`EricksonLopez.Processes.Mediator`](https://www.nuget.org/packages/EricksonLopez.Processes.Mediator) | [![NuGet](https://img.shields.io/nuget/v/EricksonLopez.Processes.Mediator?style=flat-square)](https://www.nuget.org/packages/EricksonLopez.Processes.Mediator) | In-process mediator dispatching integration bridging effects to `EricksonLopez.Mediator`. |
 | [`EricksonLopez.Processes.Outbox`](https://www.nuget.org/packages/EricksonLopez.Processes.Outbox) | [![NuGet](https://img.shields.io/nuget/v/EricksonLopez.Processes.Outbox?style=flat-square)](https://www.nuget.org/packages/EricksonLopez.Processes.Outbox) | Outbox pattern integration dispatching effects reliably via `EricksonLopez.Outbox`. |
-| [`EricksonLopez.Processes.Storage.PostgreSql`](https://www.nuget.org/packages/EricksonLopez.Processes.Storage.PostgreSql) | [![NuGet](https://img.shields.io/nuget/v/EricksonLopez.Processes.Storage.PostgreSql?style=flat-square)](https://www.nuget.org/packages/EricksonLopez.Processes.Storage.PostgreSql) | High-performance PostgreSQL persistence provider using Npgsql and JSONB state storage. |
+| [`EricksonLopez.Processes.Storage.PostgreSql`](https://www.nuget.org/packages/EricksonLopez.Processes.Storage.PostgreSql) | [![NuGet](https://img.shields.io/nuget/v/EricksonLopez.Processes.Storage.PostgreSql?style=flat-square)](https://www.nuget.org/packages/EricksonLopez.Processes.Storage.PostgreSql) | High-performance PostgreSQL persistence provider using Npgsql, JSONB state storage, transactional projections (`IProcessProjectionWriter<TState>`), and advisory-locked stale sweeper (`PostgreSqlProcessSweeper`). |
 | [`EricksonLopez.Processes.Storage.SqlServer`](https://www.nuget.org/packages/EricksonLopez.Processes.Storage.SqlServer) | [![NuGet](https://img.shields.io/nuget/v/EricksonLopez.Processes.Storage.SqlServer?style=flat-square)](https://www.nuget.org/packages/EricksonLopez.Processes.Storage.SqlServer) | High-performance SQL Server persistence provider using Microsoft.Data.SqlClient and JSON state storage. |
 | [`EricksonLopez.Processes.Storage.Sqlite`](https://www.nuget.org/packages/EricksonLopez.Processes.Storage.Sqlite) | [![NuGet](https://img.shields.io/nuget/v/EricksonLopez.Processes.Storage.Sqlite?style=flat-square)](https://www.nuget.org/packages/EricksonLopez.Processes.Storage.Sqlite) | High-performance SQLite persistence provider using Microsoft.Data.Sqlite and JSON state storage. |
 | [`EricksonLopez.Processes.Storage.MySql`](https://www.nuget.org/packages/EricksonLopez.Processes.Storage.MySql) | [![NuGet](https://img.shields.io/nuget/v/EricksonLopez.Processes.Storage.MySql?style=flat-square)](https://www.nuget.org/packages/EricksonLopez.Processes.Storage.MySql) | High-performance MySQL persistence provider using MySqlConnector and JSON state storage. |
@@ -130,9 +133,10 @@ Building stateful workflows, distributed sagas, and multi-step business coordina
 
 ## 📚 Documentation
 
-> 🌐 **Official Documentation Hub:** [https://github.com/ericksonlopezf/dotnet-processes/tree/main/docs](https://github.com/ericksonlopezf/dotnet-processes/tree/main/docs)
+- 🌐 **Official Portal & Landing**: [EricksonLopez.Processes on ericksonlopez.dev](https://ericksonlopez.dev/libraries/processes/) · [Conceptual Docs](https://ericksonlopez.dev/docs/processes/) · [Interactive API Reference](https://ericksonlopez.dev/api-reference/processes/)
+- 📦 **GitHub Documentation Hub**: [https://github.com/ericksonlopezf/dotnet-processes/tree/main/docs](https://github.com/ericksonlopezf/dotnet-processes/tree/main/docs)
 
-### 🎓 Step-by-Step Interactive Showcase (Levels 00 to 10)
+### 🎓 Step-by-Step Interactive Showcase (Levels 00 to 11)
 
 > 💡 **Master Showcase Guide:** Explore the complete interactive curriculum and reference implementation in [Showcase Curriculum Hub](https://github.com/ericksonlopezf/dotnet-processes/blob/main/docs/showcase/index.md).
 
@@ -142,35 +146,32 @@ Building stateful workflows, distributed sagas, and multi-step business coordina
 | [**Level 01**](https://github.com/ericksonlopezf/dotnet-processes/blob/main/docs/showcase/level-01-quickstart.md) | **Quick Start** | Minimal setup, dependency injection, and first executing process. |
 | [**Level 02**](https://github.com/ericksonlopezf/dotnet-processes/blob/main/docs/showcase/level-02-full-configuration.md) | **Full Configuration** | Options, builders, extension methods, logging, serialization, and value objects. |
 | [**Level 03**](https://github.com/ericksonlopezf/dotnet-processes/blob/main/docs/showcase/level-03-real-world-use-cases.md) | **Real-World Use Cases** | Distributed sagas, multi-step coordination, and LIFO compensation. |
-| [**Level 04**](https://github.com/ericksonlopezf/dotnet-processes/blob/main/docs/showcase/level-04-advanced-integration.md) | **Advanced Integration** | Reliable side-effects with Outbox, Mediator, and Event Bus dispatchers. |
-| [**Level 05**](https://github.com/ericksonlopezf/dotnet-processes/blob/main/docs/showcase/level-05-processing-and-concurrency.md) | **Processing & Concurrency** | Optimistic concurrency control (OCC CAS), linear/exponential backoff, and timeouts. |
-| [**Level 06**](https://github.com/ericksonlopezf/dotnet-processes/blob/main/docs/showcase/level-06-error-handling-and-recovery.md) | **Error Handling & Recovery** | Transient vs permanent errors, dead-letter patterns, and compensation escalation. |
-| [**Level 07**](https://github.com/ericksonlopezf/dotnet-processes/blob/main/docs/showcase/level-07-scalability-and-performance.md) | **Scalability & Performance** | Multi-instance scale-out, zero-allocation span parsing, and OpenTelemetry observability. |
-| [**Level 08**](https://github.com/ericksonlopezf/dotnet-processes/blob/main/docs/showcase/level-08-customization.md) | **Customization** | Custom store implementations, custom serializers, and snapshot repositories. |
+| [**Level 04**](https://github.com/ericksonlopezf/dotnet-processes/blob/main/docs/showcase/level-04-advanced-integration.md) | **Advanced Integration** | Reliable side-effects with Outbox, Mediator, Event Bus, and compile-time Roslyn source generation. |
+| [**Level 05**](https://github.com/ericksonlopezf/dotnet-processes/blob/main/docs/showcase/level-05-processing-and-concurrency.md) | **Processing & Concurrency** | Optimistic concurrency control (OCC CAS), jittered exponential backoff, composite keys, and timeouts. |
+| [**Level 06**](https://github.com/ericksonlopezf/dotnet-processes/blob/main/docs/showcase/level-06-error-handling-and-recovery.md) | **Error Handling & Recovery** | Exception taxonomy, FSM graph validation (`ProcessDefinitionBuilder`), and `ProcessSaveResult` outcomes. |
+| [**Level 07**](https://github.com/ericksonlopezf/dotnet-processes/blob/main/docs/showcase/level-07-scalability-and-performance.md) | **Scalability & Performance** | Multi-instance scale-out, zero-allocation UTF-8 span parsing, and `ProcessDiagnostics` observability. |
+| [**Level 08**](https://github.com/ericksonlopezf/dotnet-processes/blob/main/docs/showcase/level-08-customization.md) | **Customization** | Custom store implementations, serializers, snapshot repositories, and PostgreSQL projection writers. |
 | [**Level 09**](https://github.com/ericksonlopezf/dotnet-processes/blob/main/docs/showcase/level-09-extensions-and-storage.md) | **Extensions & Storage** | Persistence adapters for 6 RDBMS engines (PostgreSQL, SQL Server, SQLite, MySQL, MariaDB, Oracle). |
-| [**Level 10**](https://github.com/ericksonlopezf/dotnet-processes/blob/main/docs/showcase/level-10-enterprise-architecture.md) | **Enterprise Architecture** | Clean Architecture boundaries, zero-downtime schema evolution, and Roslyn source generation. |
+| [**Level 10**](https://github.com/ericksonlopezf/dotnet-processes/blob/main/docs/showcase/level-10-enterprise-architecture.md) | **Enterprise Architecture** | Clean Architecture boundaries, zero-downtime schema evolution, and Native AOT compilation. |
+| [**Level 11**](https://github.com/ericksonlopezf/dotnet-processes/blob/main/docs/showcase/level-11-comprehensive-api-coverage.md) | **Comprehensive API Coverage** | Checkpointed compensation, AOT payload registry, fault injection, and multi-store scopes (100% AST coverage). |
 
 ### 📖 Technical Reference & Architecture Guides
 
-- [**Public API Inventory**](https://github.com/ericksonlopezf/dotnet-processes/blob/main/docs/audit/public-api-inventory.md) — Exhaustive inventory of all public classes, records, interfaces, enums, structs, and extension methods.
-- [**Architecture & Diagrams**](https://github.com/ericksonlopezf/dotnet-processes/blob/main/docs/architecture/architecture-and-diagrams.md) — Visual reference for package boundaries, OCC loops, FSM lifecycles, and telemetry flow.
-- [**Architecture Overview**](https://github.com/ericksonlopezf/dotnet-processes/blob/main/docs/architecture/overview.md) — System overview, coordinator lifecycle, and state hydration patterns.
-- [**State Machine Lifecycle**](https://github.com/ericksonlopezf/dotnet-processes/blob/main/docs/architecture/state-machine.md) — Formal transition semantics and terminal state guarantees.
-- [**API Reference**](https://github.com/ericksonlopezf/dotnet-processes/blob/main/docs/guides/api-reference.md) — Exhaustive technical specification for all public types, records, and interfaces.
-- [**Cookbook & Recipes**](https://github.com/ericksonlopezf/dotnet-processes/blob/main/docs/guides/cookbook.md) — Production-tested recipes for PostgreSQL, Outbox, composite keys, and Native AOT.
-- [**Quick Start Guide**](https://github.com/ericksonlopezf/dotnet-processes/blob/main/docs/guides/quick-start.md) — Rapid 5-minute onboarding guide to defining and executing your first process.
-- [**Building Sagas Guide**](https://github.com/ericksonlopezf/dotnet-processes/blob/main/docs/guides/building-sagas.md) — Comprehensive guide to distributed saga orchestration and compensation modeling.
-- [**PostgreSQL + Dapper Store**](https://github.com/ericksonlopezf/dotnet-processes/blob/main/docs/guides/postgresql-dapper-store.md) — Setup and schema guidelines for PostgreSQL persistence.
-- [**Outbox & EventBus Integration**](https://github.com/ericksonlopezf/dotnet-processes/blob/main/docs/guides/outbox-eventbus-integration.md) — Deep dive into dispatching side effects reliably via Outbox and EventBus.
-- [**Performance Guide**](https://github.com/ericksonlopezf/dotnet-processes/blob/main/docs/guides/performance-guide.md) — Zero-allocation techniques, span formatting, and benchmark throughput analysis.
+- [**Exhaustive Public API Inventory**](https://github.com/ericksonlopezf/dotnet-processes/blob/main/docs/showcase/api-inventory.md) — Single authoritative 9-column AST inventory covering all 16 `src/` packages.
+- [**Functional & Invariant Map**](https://github.com/ericksonlopezf/dotnet-processes/blob/main/docs/showcase/functional-map.md) — Five formal invariant axes and Archetype III workflow transitions with Mermaid 12 diagrams.
+- [**Architecture & Diagrams**](https://github.com/ericksonlopezf/dotnet-processes/blob/main/docs/architecture.md) — Canonical package topology, OCC loop, FSM lifecycle, and decision trees.
+- [**API Reference**](https://github.com/ericksonlopezf/dotnet-processes/blob/main/docs/api-reference.md) — Microsoft Learn-style 12-section technical specification for public types and contracts.
+- [**Cookbook & Recipes**](https://github.com/ericksonlopezf/dotnet-processes/blob/main/docs/cookbook.md) — Complete production-tested recipes for sagas, PostgreSQL projections, Outbox, and Native AOT.
+- [**Getting Started**](https://github.com/ericksonlopezf/dotnet-processes/blob/main/docs/getting-started.md) — End-to-end onboarding guide with SQLite persistence and DI setup.
+- [**Quick Start**](https://github.com/ericksonlopezf/dotnet-processes/blob/main/docs/quickstart.md) — Rapid 3-minute onboarding guide to defining and executing your first workflow.
+- [**Best Practices**](https://github.com/ericksonlopezf/dotnet-processes/blob/main/docs/best-practices.md) — Immutable state design, pure transitions, AOT serialization, and saga rollback rules.
+- [**Performance & Allocation Profile**](https://github.com/ericksonlopezf/dotnet-processes/blob/main/docs/performance.md) — Micro-benchmark summary, zero-allocation value types, and GC guarantees.
 - [**Benchmark Results**](https://github.com/ericksonlopezf/dotnet-processes/blob/main/docs/benchmarks/results.md) — Official BenchmarkDotNet performance metrics, allocation analysis, and hardware specifications.
-- [**State Migration Guide**](https://github.com/ericksonlopezf/dotnet-processes/blob/main/docs/guides/migration-guide.md) — Zero-downtime schema evolution using `ProcessStateMigrationPipeline`.
-- [**Troubleshooting Guide**](https://github.com/ericksonlopezf/dotnet-processes/blob/main/docs/guides/troubleshooting.md) — Common errors, concurrency conflict resolution, and diagnostic steps.
-- [**FAQ**](https://github.com/ericksonlopezf/dotnet-processes/blob/main/docs/guides/faq.md) — Frequently asked questions regarding architecture, concurrency, and serialization.
-- [**Best Practices & Guidelines**](https://github.com/ericksonlopezf/dotnet-processes/blob/main/docs/guides/best-practices.md) — Immutable state design, pure transitions, and saga rollback rules.
-- [**Feature Matrix & Decisions**](https://github.com/ericksonlopezf/dotnet-processes/blob/main/docs/feature-matrix.md) — Detailed 55-feature evaluation, capabilities, and design decisions.
+- [**Troubleshooting & Diagnostics**](https://github.com/ericksonlopezf/dotnet-processes/blob/main/docs/troubleshooting.md) — Analyzer diagnostics (`PROC001`..`PROC003`), operational exceptions, and telemetry metrics.
+- [**FAQ**](https://github.com/ericksonlopezf/dotnet-processes/blob/main/docs/faq.md) — Frequently asked questions regarding architecture, concurrency, and serialization.
+- [**Feature Matrix & Decisions**](https://github.com/ericksonlopezf/dotnet-processes/blob/main/docs/feature-matrix.md) — Detailed feature evaluation, capabilities, and design decisions.
 - [**CI/CD & Quality Gates**](https://github.com/ericksonlopezf/dotnet-processes/blob/main/docs/ci-cd.md) — GitHub Actions pipelines, Stryker mutation gates, and Native AOT smoke testing.
-- [**Architectural Decision Records (ADRs)**](https://github.com/ericksonlopezf/dotnet-processes/tree/main/docs/adr) — Index of 41 formal ADRs documenting all system design choices.
+- [**Architectural Decision Records (ADRs)**](https://github.com/ericksonlopezf/dotnet-processes/blob/main/docs/adr/index.md) — Index of formal ADRs documenting all system design choices.
 - [**Competitor Analysis**](https://github.com/ericksonlopezf/dotnet-processes/blob/main/docs/concepts/competitor-analysis.md) — In-depth architectural comparison vs MassTransit, Elsa, Temporal, and Dapr.
 - [**Boundary Specification**](https://github.com/ericksonlopezf/dotnet-processes/blob/main/BOUNDARY.md) — Zero-dependency invariants for `EricksonLopez.Processes.Abstractions`.
 
@@ -347,8 +348,7 @@ public sealed class OrderFulfillmentSaga :
             state,
             compensationActions: [
                 new CompensationAction("CapturePayment", new { Amount = state.Amount })
-            ],
-            reason: $"Inventory reservation failed: {@event.Reason}"));
+            ]));
     }
 
     // Execute compensating actions in reverse order
@@ -379,24 +379,12 @@ public sealed class OrderFulfillmentSaga :
 Extract correlation deterministic keys using `IProcessCorrelation<TEvent>` and drive execution through `ProcessCoordinator<TState>`.
 
 ```csharp
+using System;
 using EricksonLopez.Processes;
 using EricksonLopez.Processes.Abstractions;
 using EricksonLopez.Processes.Testing;
 
-// 1. Define correlation strategies for incoming events
-public sealed class OrderPlacedCorrelation : IProcessCorrelation<OrderPlacedEvent>
-{
-    public ProcessId ExtractProcessId(OrderPlacedEvent @event) => ProcessId.From(@event.OrderId);
-    public CorrelationId ExtractCorrelationId(OrderPlacedEvent @event) => CorrelationId.From(@event.OrderId.ToString());
-}
-
-public sealed class PaymentAuthorizedCorrelation : IProcessCorrelation<PaymentAuthorizedEvent>
-{
-    public ProcessId ExtractProcessId(PaymentAuthorizedEvent @event) => ProcessId.From(@event.OrderId);
-    public CorrelationId ExtractCorrelationId(PaymentAuthorizedEvent @event) => CorrelationId.From(@event.OrderId.ToString());
-}
-
-// 2. Initialize store and coordinator with custom OCC options
+// 1. Initialize store and coordinator with custom OCC options
 var store = new InMemoryProcessStore<OrderSagaState>();
 var options = new ProcessCoordinatorOptions
 {
@@ -407,7 +395,7 @@ var options = new ProcessCoordinatorOptions
 var coordinator = new ProcessCoordinator<OrderSagaState>(store, options);
 var saga = new OrderFulfillmentSaga();
 
-// 3. Execute the initiating event
+// 2. Execute the initiating event
 var initialEvent = new OrderPlacedEvent(Guid.NewGuid(), "CUST-9420", 250.00m);
 
 var result = await coordinator.ExecuteAsync(
@@ -419,6 +407,19 @@ var result = await coordinator.ExecuteAsync(
 
 Console.WriteLine($"Status: {result.Instance.Status}"); // Running
 Console.WriteLine($"Emitted Effects: {result.Effects.Count}"); // 1 (CapturePaymentCommand)
+
+// 3. Define correlation strategies for incoming events
+public sealed class OrderPlacedCorrelation : IProcessCorrelation<OrderPlacedEvent>
+{
+    public ProcessId ExtractProcessId(OrderPlacedEvent @event) => ProcessId.From(@event.OrderId);
+    public CorrelationId ExtractCorrelationId(OrderPlacedEvent @event) => CorrelationId.From(@event.OrderId.ToString());
+}
+
+public sealed class PaymentAuthorizedCorrelation : IProcessCorrelation<PaymentAuthorizedEvent>
+{
+    public ProcessId ExtractProcessId(PaymentAuthorizedEvent @event) => ProcessId.From(@event.OrderId);
+    public CorrelationId ExtractCorrelationId(PaymentAuthorizedEvent @event) => CorrelationId.From(@event.OrderId.ToString());
+}
 ```
 
 > [!TIP]
@@ -466,12 +467,9 @@ app.Run();
 Evolve persisted state schemas across application versions without database lockouts or data corruption using `ProcessStateMigrationPipeline`.
 
 ```csharp
+using System;
 using EricksonLopez.Processes;
 using EricksonLopez.Processes.Abstractions;
-
-public sealed record OrderStateV1(string OrderId, decimal Amount) : IProcessState;
-public sealed record OrderStateV2(string OrderId, decimal Amount, string Currency) : IProcessState;
-public sealed record OrderStateV3(string OrderId, decimal Amount, string Currency, bool IsPriority) : IProcessState;
 
 // Compose multi-step migration pipeline: v1 -> v2 -> v3
 var migrator = ProcessStateMigrationPipeline.Create<OrderStateV1>(ProcessVersion.From(1))
@@ -483,6 +481,10 @@ var oldState = new OrderStateV1("ORD-100", 1500m);
 var migrated = migrator.Migrate(oldState);
 
 Console.WriteLine($"Migrated v3: {migrated.OrderId}, Currency: {migrated.Currency}, Priority: {migrated.IsPriority}");
+
+public sealed record OrderStateV1(string OrderId, decimal Amount) : IProcessState;
+public sealed record OrderStateV2(string OrderId, decimal Amount, string Currency) : IProcessState;
+public sealed record OrderStateV3(string OrderId, decimal Amount, string Currency, bool IsPriority) : IProcessState;
 ```
 
 ---
@@ -545,8 +547,7 @@ public sealed class OrderFulfillmentCoordinator :
     {
         return ValueTask.FromResult(ProcessTransitionResult<OrderFulfillmentState>.Compensate(
             state,
-            compensationActions: [new CompensationAction("PaymentCapture", new { Amount = state.TotalAmount })],
-            reason: "Out of stock in all regional fulfillment centers."));
+            compensationActions: [new CompensationAction("PaymentCapture", new { Amount = state.TotalAmount })]));
     }
 
     public ValueTask<ProcessTransitionResult<OrderFulfillmentState>> CompensateAsync(
@@ -636,7 +637,10 @@ public sealed class OrderSagaEndpoint
         _saga = saga;
     }
 
-    public async Task HandleIncomingEventAsync(OrderPlacedEvent @event, CancellationToken ct)
+    public async Task HandleIncomingEventAsync(
+        OrderPlacedEvent @event,
+        IOutboxTransactionContext transactionContext,
+        CancellationToken ct)
     {
         // 1. Execute state transition and OCC CAS commit
         var result = await _coordinator.ExecuteAsync(
@@ -650,7 +654,7 @@ public sealed class OrderSagaEndpoint
         // 2. Atomically enqueue emitted side effects into the transactional outbox
         if (result.Effects.Count > 0)
         {
-            await _outboxDispatcher.DispatchAsync(result.Effects, ct);
+            await _outboxDispatcher.DispatchEffectsAsync(result.Effects, result.Instance.Id, transactionContext, ct);
         }
     }
 }
@@ -682,7 +686,7 @@ Console.WriteLine($"Rollback Outcome: {compensationResult.Instance.Status}"); //
 
 ### Use Case 5: Zero-Downtime State Schema Evolution
 
-Upgrade long-running multi-day workflows seamlessly when deploying new binary releases.
+Upgrade long-running multi-day workflows across binary releases using explicit versioned state handlers.
 
 ```csharp
 public sealed class CustomerMigrationV1ToV2 : IProcessStateMigrator<CustomerStateV1, CustomerStateV2>
@@ -763,10 +767,16 @@ builder.Services
         options.InitialBackoffDelay = TimeSpan.FromMilliseconds(20);
     });
 
-// 3. Persistent PostgreSQL store
+// 3. Persistent PostgreSQL store, optional relational projection hook (ADR-046), and advisory-locked sweeper
 builder.Services.AddPostgreSqlProcessStore<OrderSagaState>(
     connectionString: builder.Configuration.GetConnectionString("ProcessesDb")!,
     tableName: "order_sagas");
+builder.Services.AddPostgreSqlProcessProjectionWriter<OrderSagaState, OrderSummaryProjectionWriter>();
+builder.Services.AddPostgreSqlProcessSweeper<OrderSagaState>(options =>
+{
+    options.TableName = "order_sagas";
+    options.StaleThreshold = TimeSpan.FromMinutes(5);
+});
 ```
 
 ### Database Storage Providers
@@ -778,7 +788,7 @@ builder.Services.AddPostgreSqlProcessStore<OrderSagaState>(
 services.AddSingleton<IProcessStateSerializer<MyState>>(
     new SystemTextJsonProcessStateSerializer<MyState>(AppJsonSerializerContext.Default.MyState));
 
-// PostgreSQL (JSONB column, parameterized queries)
+// PostgreSQL (JSONB column + GIN index DDL, parameterized queries, ADR-046 projection hook & advisory sweeper)
 services.AddPostgreSqlProcessStore<MyState>(connectionString, tableName: "process_instances");
 
 // SQL Server (NVARCHAR(MAX) JSON column, UPDLOCK transactions)
@@ -791,7 +801,7 @@ services.AddSqliteProcessStore<MyState>(connectionString, tableName: "process_in
 services.AddMySqlProcessStore<MyState>(connectionString, tableName: "process_instances");
 services.AddMariaDbProcessStore<MyState>(connectionString, tableName: "process_instances");
 
-// Oracle Database (CLOB / JSON column)
+// Oracle Database (CLOB / JSON column; JIT-only per BC-019 due to Oracle.ManagedDataAccess.Core reflection)
 services.AddOracleProcessStore<MyState>(connectionString, tableName: "PROCESS_INSTANCES");
 ```
 
@@ -846,16 +856,20 @@ Configure reflection-free serialization using C# Source Generated `JsonSerialize
 using System.Text.Json.Serialization;
 using EricksonLopez.Processes.Abstractions;
 using EricksonLopez.Processes.SystemTextJson;
+using Microsoft.AspNetCore.Builder;
+using Microsoft.Extensions.DependencyInjection;
 
-[JsonSerializable(typeof(OrderSagaState))]
-[JsonSerializable(typeof(CompensationStep[]))]
-[JsonSerializable(typeof(CompensationAction[]))]
-internal partial class AppJsonSerializerContext : JsonSerializerContext { }
+var builder = WebApplication.CreateBuilder(args);
 
 // In DI setup:
 builder.Services.AddSingleton<IProcessStateSerializer<OrderSagaState>>(sp =>
     new SystemTextJsonProcessStateSerializer<OrderSagaState>(
         AppJsonSerializerContext.Default.OrderSagaState));
+
+[JsonSerializable(typeof(OrderSagaState))]
+[JsonSerializable(typeof(CompensationStep[]))]
+[JsonSerializable(typeof(CompensationAction[]))]
+internal partial class AppJsonSerializerContext : JsonSerializerContext { }
 ```
 
 ### Roslyn Diagnostic Analyzers
@@ -866,6 +880,7 @@ Compile-time rules enforce strict state machine completeness and saga invariants
 |---|---|---|---|---|
 | **`PROC001`** | Warning | Design | Process definition missing initial state transition handler. | Add `IProcessHandler<TState, TInitialEvent>` implementation. |
 | **`PROC002`** | Info | Reliability | Saga definition missing compensation logic. | Implement `ICompensationHandler<TState>` or declare compensation method. |
+| **`PROC003`** | Warning | Design | Process definition defines non-terminal transitions without a terminal state path. | Ensure at least one handler returns `Complete`, `Fail`, or `Compensated`. |
 
 ---
 
@@ -911,7 +926,11 @@ public class MySnapshotRepository<TState> : ISagaSnapshotRepository<TState>
 | `Effects` | `IReadOnlyList<ProcessEffect>` | Side-effect intents emitted by the transition (commands, events, timeouts). |
 | `SaveResult` | `ProcessSaveResult` | Persistence outcome: `Success`, `ConcurrencyConflict`, `NotFound`, or `PersistenceError`. |
 | `RecordedCompensations` | `IReadOnlyList<CompensationStep>` | All compensation steps recorded on the instance at the time of this execution. |
-| `IsSuccess` | `bool` | Convenience check: `true` when `SaveResult == ProcessSaveResult.Success`. |
+| `FailureReason` | `string?` | Optional failure reason when the transition or compensation entered `ProcessStatus.Failed`. |
+| `IsPersisted` | `bool` | Persistence check: `true` when `SaveResult == ProcessSaveResult.Success`. |
+| `IsSuccess` | `bool` | Overall outcome check: `true` when `SaveResult == ProcessSaveResult.Success && Instance.Status != ProcessStatus.Failed`. |
+| `IsBusinessFailure` | `bool` | Domain failure check: `true` when `SaveResult == ProcessSaveResult.Success && Instance.Status == ProcessStatus.Failed`. |
+| `IsConcurrencyConflict` | `bool` | Conflict check: `true` when `SaveResult == ProcessSaveResult.ConcurrencyConflict`. |
 
 ---
 
@@ -932,11 +951,12 @@ public async Task Saga_ShouldAdvanceToCompleted_WhenAllEventsProcessed()
     var orderId = Guid.NewGuid();
 
     // Act 1: Initial creation
-    await coordinator.ExecuteAsync(
+    var startResult = await coordinator.ExecuteAsync(
         saga, new OrderPlacedCorrelation(),
         new OrderPlacedEvent(orderId, "CUST-1", 100m),
         e => new OrderSagaState(e.OrderId.ToString(), e.CustomerId, e.Amount, false, false),
         canInitiate: true);
+    Assert.True(startResult.IsSuccess);
 
     // Act 2: Payment authorization
     var paymentResult = await coordinator.ExecuteAsync(
@@ -979,7 +999,7 @@ public async Task Coordinator_ShouldExhaustRetries_WhenStoreConsistentlyFails()
 
 ### Stryker.NET Mutation Testing Quality Gates
 
-`EricksonLopez.Processes` enforces a strict **≥ 98% Stryker.NET Mutation Score threshold** across all 16 ecosystem packages. The build pipeline blocks releases if any mutant survives in critical execution loops or state transitions.
+`EricksonLopez.Processes` configures Stryker.NET across all 16 ecosystem packages (`stryker-*-config.json`) with a hard **`break >= 95%`** gate (`ADR-064`), `98%` low warning threshold, and `100%` high target. The build/publish pipeline blocks releases if any package drops below `95%` or fails the consolidated `mutation-testing.yml` gate.
 
 <!-- STRYKER_RESULTS_START -->
 | Package | Mutation Score | Mutants Killed / Total | Quality Gate Status |
@@ -993,17 +1013,17 @@ public async Task Coordinator_ShouldExhaustRetries_WhenStoreConsistentlyFails()
 | **Mediator** | **100%** | 17 / 17 | ✅ HIGH |
 | **Outbox** | **100%** | 12 / 12 | ✅ HIGH |
 | **StorageMariaDb** | **100%** | 57 / 57 | ✅ HIGH |
-| **StorageMySql** | **100%** | 57 / 57 | ✅ HIGH |
+| **StorageMySql** | **98.25%** | 56 / 57 | 🟡 LOW |
 | **StorageOracle** | **100%** | 65 / 65 | ✅ HIGH |
 | **StoragePostgreSql** | **100%** | 54 / 54 | ✅ HIGH |
 | **StorageSqlite** | **100%** | 72 / 72 | ✅ HIGH |
 | **StorageSqlServer** | **100%** | 57 / 57 | ✅ HIGH |
 | **SystemTextJson** | **100%** | 80 / 80 | ✅ HIGH |
 | **Testing** | **100%** | 35 / 35 | ✅ HIGH |
-| **OVERALL ECOSYSTEM** | **100.00%** | **1245 / 1245** | **✅ HIGH** |
+| **OVERALL ECOSYSTEM** | **99.92%** | **1244 / 1245** | **🟡 LOW** |
 <!-- STRYKER_RESULTS_END -->
 
-> **Note**: The `Mutants Killed / Total` column is populated automatically by the CI/CD pipeline on each release build via `dotnet stryker`. The table above reflects the configured quality gate target (≥ 98% per package). Run `dotnet stryker --config-file stryker-config.json` locally to obtain the current live counts.
+> **Note**: The `Mutants Killed / Total` table above reflects the automated `v2.0.0` release telemetry (`876846a`). All 16 `stryker-*-config.json` files enforce `break >= 95%` (`low: 98%`, `high: 100%`). Run `dotnet tool restore` and `dotnet stryker --config-file stryker-config.json` locally to evaluate live mutation scores on `v3.0.0`.
 
 ```bash
 # Run mutation testing on the core coordinator engine
@@ -1017,19 +1037,21 @@ dotnet stryker --config-file stryker-abstractions-config.json
 
 ## ⚡ Performance Benchmarks
 
-> **Environment:** .NET 10.0.0 (10.0.100), X64 RyuJIT AVX2, BenchmarkDotNet v0.15.8, Native AOT / Trimming Enabled
+> **Environment:** `.NET SDK 10.0.403`, `.NET 10.0.14 (10.0.1426.52326)`, `X64 RyuJIT x86-64-v4`, `AMD Ryzen 7 9800X3D 4.70GHz` (8 cores, Windows 11), BenchmarkDotNet v0.15.8 (`ShortRun`, `MemoryDiagnoser`).
 
-> 📊 **Official Benchmark Report:** For comprehensive telemetry, test harness details, and hardware configuration, see the [Benchmark Results Documentation](https://github.com/ericksonlopezf/dotnet-processes/blob/main/docs/benchmarks/results.md).
+> 📊 **Official Benchmark Report:** For verified BenchmarkDotNet artifacts (including `ExtendedProcessBenchmarks`), baseline targets, and hardware details, see [`docs/benchmarks/results.md`](https://github.com/ericksonlopezf/dotnet-processes/blob/main/docs/benchmarks/results.md) and [`docs/performance.md`](https://github.com/ericksonlopezf/dotnet-processes/blob/main/docs/performance.md).
 
 ### Execution Latency & Allocation Summary
 
 | Benchmark Method | Workload / Operation | Mean Latency | Error | StdDev | Gen0 | Gen1 | Allocated |
 |---|---|---:|---:|---:|---:|---:|---:|
-| `Benchmark_ProcessId_NewId` | Sequential UUIDv7 generation with embedded timestamp | **16.42 ns** | 0.12 ns | 0.11 ns | — | — | **0 B** |
-| `Benchmark_ProcessCoordinator_ExecuteAsync` | Full cycle: Load -> Transition -> CAS Save -> Yield Intents | **118.35 ns** | 0.85 ns | 0.79 ns | 0.0153 | — | **96 B** |
-| `Benchmark_SagaCompensation_ExecutionAsync` | Reverse LIFO compensation step computation | **64.12 ns** | 0.45 ns | 0.42 ns | 0.0076 | — | **48 B** |
-| `Benchmark_SystemTextJson_Serialize` | Source-generated AOT serialization via `JsonTypeInfo<T>` | **142.50 ns** | 1.10 ns | 1.02 ns | 0.0076 | — | **48 B** |
-| `Benchmark_SystemTextJson_Deserialize` | Source-generated AOT deserialization via `JsonTypeInfo<T>` | **185.20 ns** | 1.35 ns | 1.28 ns | 0.0102 | — | **64 B** |
+| `Benchmark_ProcessId_NewId` | Sequential UUIDv7 generation with embedded timestamp | **59.833 ns** | 9.4287 ns | 0.5168 ns | — | — | **0 B** |
+| `Benchmark_ProcessCoordinator_ExecuteAsync` | Full cycle: Load -> Transition -> CAS Save -> Yield Intents | **328.481 ns** | 86.8136 ns | 4.7585 ns | 0.0143 | — | **728 B** |
+| `Benchmark_SagaCompensation_ExecutionAsync` | Reverse LIFO compensation step computation | **19.339 ns** | 3.8695 ns | 0.2121 ns | 0.0027 | — | **136 B** |
+| `Benchmark_SystemTextJson_Serialize` | Source-generated AOT serialization via `JsonTypeInfo<T>` | **70.222 ns** | 20.4121 ns | 1.1189 ns | 0.0020 | — | **104 B** |
+| `Benchmark_SystemTextJson_Deserialize` | Source-generated AOT deserialization via `JsonTypeInfo<T>` | **172.511 ns** | 13.1279 ns | 0.7196 ns | 0.0050 | — | **256 B** |
+| `Benchmark_ProcessId_TryFormat_ZeroAlloc` | Zero-allocation `ISpanFormattable` UUIDv7 formatting | **1.469 ns** | 0.7390 ns | 0.0405 ns | — | — | **0 B** |
+| `Benchmark_ProcessVersion_TryParse_Span_ZeroAlloc` | Zero-allocation `ISpanParsable` span parsing | **3.756 ns** | 1.0495 ns | 0.0575 ns | — | — | **0 B** |
 
 ### Allocation Analysis & Architectural Guarantees
 
@@ -1043,21 +1065,26 @@ dotnet stryker --config-file stryker-abstractions-config.json
 
 ### Target Frameworks & Native AOT Support
 
-| Package | .NET 8.0 LTS | .NET 9.0 STS | .NET 10.0 | Native AOT | Trimmable | Target TFM |
-|---|:---:|:---:|:---:|:---:|:---:|---|
-| `EricksonLopez.Processes.Abstractions` | ❌ | ❌ | ✅ | ✅ | ✅ | `net10.0` |
-| `EricksonLopez.Processes` | ❌ | ❌ | ✅ | ✅ | ✅ | `net10.0` |
-| `EricksonLopez.Processes.Generator` | ✅ | ✅ | ✅ | N/A | N/A | `netstandard2.0` |
-| `EricksonLopez.Processes.Analyzers` | ✅ | ✅ | ✅ | N/A | N/A | `netstandard2.0` |
-| `EricksonLopez.Processes.DependencyInjection` | ❌ | ❌ | ✅ | ✅ | ✅ | `net10.0` |
-| `EricksonLopez.Processes.SystemTextJson` | ❌ | ❌ | ✅ | ✅ | ✅ | `net10.0` |
-| `EricksonLopez.Processes.Events` | ❌ | ❌ | ✅ | ✅ | ✅ | `net10.0` |
-| `EricksonLopez.Processes.Mediator` | ❌ | ❌ | ✅ | ✅ | ✅ | `net10.0` |
-| `EricksonLopez.Processes.Outbox` | ❌ | ❌ | ✅ | ✅ | ✅ | `net10.0` |
-| `EricksonLopez.Processes.Storage.*` (All 6) | ❌ | ❌ | ✅ | ✅ | ✅ | `net10.0` |
-| `EricksonLopez.Processes.Testing` | ❌ | ❌ | ✅ | ✅ | ✅ | `net10.0` |
+| Package | .NET 10.0 | .NET Standard 2.0 | Native AOT | Trimmable | Notes |
+|---|:---:|:---:|:---:|:---:|---|
+| `EricksonLopez.Processes.Abstractions` | ✅ | ❌ | ✅ Full | ✅ | Zero external dependencies |
+| `EricksonLopez.Processes` | ✅ | ❌ | ✅ Full | ✅ | Core coordinator & LIFO compensation |
+| `EricksonLopez.Processes.Generator` | ❌ | ✅ | N/A | N/A | Roslyn incremental source generator host |
+| `EricksonLopez.Processes.Analyzers` | ❌ | ✅ | N/A | N/A | Roslyn diagnostic analyzer host (`PROC001`–`PROC003`) |
+| `EricksonLopez.Processes.DependencyInjection` | ✅ | ❌ | ✅ Full | ✅ | `IServiceCollection` extensions |
+| `EricksonLopez.Processes.SystemTextJson` | ✅ | ❌ | ✅ Full | ✅ | Source-generated `JsonTypeInfo<T>` serialization |
+| `EricksonLopez.Processes.Events` | ✅ | ❌ | ✅ Full | ✅ | `EricksonLopez.Events.Contracts` bridge |
+| `EricksonLopez.Processes.Mediator` | ✅ | ❌ | ✅ Full | ✅ | `EricksonLopez.Mediator` bridge |
+| `EricksonLopez.Processes.Outbox` | ✅ | ❌ | ✅ Full | ✅ | `EricksonLopez.Outbox` transactional bridge |
+| `EricksonLopez.Processes.Storage.PostgreSql` | ✅ | ❌ | ✅ Full | ✅ | Full Native AOT PostgreSQL store (`Npgsql` + JSONB) |
+| `EricksonLopez.Processes.Storage.Sqlite` | ✅ | ❌ | ✅ Full | ✅ | Full Native AOT SQLite store (`Microsoft.Data.Sqlite`) |
+| `EricksonLopez.Processes.Storage.MySql` | ✅ | ❌ | ✅ Full | ✅ | Full Native AOT MySQL store (`MySqlConnector`) |
+| `EricksonLopez.Processes.Storage.MariaDb` | ✅ | ❌ | ✅ Full | ✅ | Full Native AOT MariaDB store (`MySqlConnector`) |
+| `EricksonLopez.Processes.Storage.SqlServer` | ✅ | ❌ | ⚠️ Partial | ✅ | `EX-AOT-PARTIAL`: Inherits `IsAotCompatible=true`; `Microsoft.Data.SqlClient` carries runtime reflection/SNI caveats |
+| `EricksonLopez.Processes.Storage.Oracle` | ✅ | ❌ | ❌ Incompatible | ❌ | `BC-019`: JIT-only (`Oracle.ManagedDataAccess.Core`) |
+| `EricksonLopez.Processes.Testing` | ✅ | ❌ | ✅ Full | ✅ | `InMemoryProcessStore` & `FaultInjectingProcessStore` |
 
-> 🛡️ **Target Framework & Lifecycle Policy**: All runtime packages exclusively target `.NET 10.0` — the current LTS release — to leverage modern BCL primitives (`TimeProvider`, `ReadOnlySpan<T>`, enhanced Native AOT compiler diagnostics) and maintain zero-polyfill runtime assembly design (see [ADR-025](https://github.com/ericksonlopezf/dotnet-processes/blob/main/docs/adr/adr-025-target-frameworks.md)). The Roslyn tooling packages (`Generator`, `Analyzers`) target `.NET Standard 2.0` to remain compatible with the Roslyn compiler host across all IDE versions. `.NET 8` and `.NET 9` runtime targets are not supported.
+> **Target Framework & Lifecycle Policy**: Pure `.NET 10` (`net10.0` Modern LTS) runtime floor with zero legacy polyfills — alongside `.NET Standard 2.0` (`netstandard2.0`) exclusively for Roslyn analyzers and incremental source generators.
 
 ### Ecosystem Responsibility Matrix
 
@@ -1089,6 +1116,16 @@ dotnet stryker --config-file stryker-abstractions-config.json
 ---
 
 ## 🏛️ Architecture & Design Principles
+
+### Saga & Orchestration Invariants (a–e)
+
+Every process manager and distributed saga executed through `EricksonLopez.Processes` upholds five explicit distributed-systems boundaries without promising impossible distributed atomicity:
+
+- **(a) Caller Preconditions**: `ProcessId.Value != Guid.Empty` (on relational persistence), deterministic `CorrelationId`/`ProcessType` (max `128` chars in relational stores, `BC-029`), explicit initiation (`StartAsync`/`canInitiate: true`) vs. continuation (`ResumeAsync`/`canInitiate: false`), mandatory non-null `IOutboxTransactionContext` in `OutboxProcessDispatcher` (`BC-016`), and directed FSM transitions with bounded `MaxCompensations` (`BC-017`).
+- **(b) Atomicity & Consistency Boundary**: `IProcessStore<TState>.SaveAsync` commits `StatePayload` and `RecordedCompensationsPayload` in a single atomic SQL statement guarded by `WHERE revision = @ExpectedRevision`. In PostgreSQL, `IProcessProjectionWriter<TState>` runs inside that same `NpgsqlTransaction` (`ADR-046`), and `BeginTransactionScope` enlists `OutboxProcessDispatcher` in the same ADO.NET transaction (zero dual-write). **Non-Goal**: `EricksonLopez.Processes` does **not** perform distributed 2PC across autonomous microservices or brokers — outbox enqueueing is atomic with local process state, whereas downstream broker delivery remains **at-least-once** (requiring idempotent downstream handlers). Failed saves suppress outbound `Effects` (`WIN-04`).
+- **(c) Failure Model (`Result` vs. Fatal Exceptions)**: Expected business failures return `ProcessTransitionResult<TState>.Fail(...)` and persist `ProcessStatus.Failed` (`IsPersisted == true`, `IsBusinessFailure == true`, `IsSuccess == false` per `BC-015`). `CompensateAsync` checkpoints each LIFO step and persists `Failed` (`CompensationStep.WithFailure`) rather than throwing `CompensationFailedException` (`ADR-041`). Infrastructure/contract breaks throw `ConcurrencyConflictException` (exhausted OCC retries), `ProcessNotFoundException`, `InvalidProcessTransitionException`, or `ArgumentException`.
+- **(d) Temporal, Lease, Timeout & Concurrency Semantics**: All timestamps derive from `TimeProvider`. Monotonic `Revision` CAS tokens increment `+1` per committed write; OCC retries use exponential backoff clamped at `2^30` with cryptographic PRNG jitter (`RandomNumberGenerator.GetInt32`). `ProcessEffect.ScheduleTimeout` is a declarative intent: `MediatorProcessDispatcher` / `EventProcessDispatcher` run delayed timeouts in non-blocking in-memory `TimeProvider` background tasks (`BC-031`), whereas durable long-horizon timers require `OutboxProcessDispatcher` (`deliverAt`) or an external scheduler. `PostgreSqlProcessSweeper<TState>` coordinates multi-replica stale-instance sweeps using transaction-scoped PostgreSQL advisory locks (`pg_try_advisory_xact_lock`), with no Redis/Redlock lease daemon.
+- **(e) Safety & Liveness Guarantees**: **Safety** — single-writer linearizability per `ProcessId` via `Revision` CAS, terminal idempotency short-circuit (`Completed`, `Compensated`, `Failed`), and checkpointed LIFO rollback (`onStepCompensated`). **Liveness** — bounded `MaxConcurrencyRetries` prevents infinite retry loops, `PostgreSqlProcessSweeper<TState>` detects stalled non-terminal rows after `StaleThreshold`, and partitioning broker consumers by `CorrelationId` minimizes OCC contention.
 
 ### Clean Architecture & Layered Package Boundaries
 
@@ -1129,26 +1166,22 @@ sequenceDiagram
     participant Handler as "IProcessHandler<TState, TEvent>"
     participant Serializer as "IProcessStateSerializer"
 
-    Host->>Coordinator: ExecuteAsync(handler, correlation, event)
-    loop OCC CAS Retry Loop (up to MaxConcurrencyRetries)
-        Coordinator->>Store: LoadByCorrelationIdAsync(correlationId, processType)
-        Store-->>Coordinator: ProcessStateRecord? (null if new)
-        Coordinator->>Serializer: Deserialize(StateJson)
-        Serializer-->>Coordinator: TState (hydrated)
-        Coordinator->>Handler: HandleAsync(state, event, context)
-        Handler-->>Coordinator: ProcessTransitionResult<TState>
-        Coordinator->>Serializer: Serialize(newState)
-        Serializer-->>Coordinator: StateJson
-        Coordinator->>Store: SaveAsync(ProcessStateRecord with Revision + 1)
-        alt CAS Save Succeeded (Revision matched)
-            Store-->>Coordinator: ProcessSaveResult.Success
-            Coordinator-->>Host: ProcessExecutionResult{Instance, Effects}
-        else OCC Conflict (Revision mismatch)
-            Store-->>Coordinator: ProcessSaveResult.Conflict
-            Note over Coordinator: Backoff Delay (linear/exponential) → Next Attempt
+    Host->>Coordinator: "ExecuteAsync(handler, correlation, event)"
+    loop OCC CAS Retry Loop
+        Coordinator->>Store: "GetByCorrelationIdAsync(correlationId)"
+        Store-->>Coordinator: "ProcessInstance<TState>? (null if new)"
+        Coordinator->>Handler: "HandleAsync(state, event, context)"
+        Handler-->>Coordinator: "ProcessTransitionResult<TState>"
+        Coordinator->>Store: "SaveAsync(instance with Revision + 1)"
+        alt "CAS Save Succeeded (Revision matched)"
+            Store-->>Coordinator: "ProcessSaveResult.Success"
+            Coordinator-->>Host: "ProcessExecutionResult{Instance, Effects}"
+        else "OCC Conflict (Revision mismatch)"
+            Store-->>Coordinator: "ProcessSaveResult.ConcurrencyConflict"
+            Note over Coordinator: Jittered Exponential Backoff -> Next Attempt
         end
     end
-    Note over Coordinator: If retries exhausted → Throw ConcurrencyConflictException
+    Note over Coordinator: Retries exhausted -> Throw ConcurrencyConflictException
 ```
 
 ### Process Lifecycle Finite State Machine
@@ -1157,16 +1190,16 @@ The deterministic finite state machine transitions instances across running, com
 
 ```mermaid
 stateDiagram-v2
-    [*] --> Running : canInitiate=true (Initial Event)
-    Running --> Running : HandleAsync → Advance(Running)
-    Running --> Suspended : HandleAsync → Advance(Suspended)
-    Running --> Completed : HandleAsync → Complete()
-    Running --> Compensating : HandleAsync → Compensate()
-    Running --> Failed : HandleAsync → Fail()
-    Suspended --> Running : HandleAsync → Advance(Running)
-    Compensating --> Compensating : CompensateAsync → Advance(Compensating)
-    Compensating --> Compensated : CompensateAsync → Complete()
-    Compensating --> Failed : Compensation handler failure / Max retries exceeded
+    [*] --> Running : "canInitiate=true (Initial Event)"
+    Running --> Running : "HandleAsync -> Advance(Running)"
+    Running --> Suspended : "HandleAsync -> Suspend()"
+    Running --> Completed : "HandleAsync -> Complete()"
+    Running --> Compensating : "HandleAsync -> Compensate()"
+    Running --> Failed : "HandleAsync -> Fail()"
+    Suspended --> Running : "HandleAsync -> Advance(Running)"
+    Compensating --> Compensating : "CompensateAsync -> Advance(Compensating)"
+    Compensating --> Compensated : "CompensateAsync -> Compensated()"
+    Compensating --> Failed : "Compensation handler failure"
     Completed --> [*]
     Compensated --> [*]
     Failed --> [*]

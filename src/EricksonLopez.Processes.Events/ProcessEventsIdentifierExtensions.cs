@@ -14,6 +14,8 @@ public static class ProcessEventsIdentifierExtensions
     /// </summary>
     /// <param name="id">The process correlation identifier to convert.</param>
     /// <returns>A new <see cref="EricksonLopez.Events.Identifiers.CorrelationId"/> with the same value.</returns>
+    /// <exception cref="ArgumentNullException"><paramref name="id"/> is an uninitialized <see langword="default"/> value.</exception>
+    /// <exception cref="ArgumentException">The underlying value of <paramref name="id"/> is empty or white-space.</exception>
     public static EricksonLopez.Events.Identifiers.CorrelationId ToEventsCorrelationId(this CorrelationId id) =>
         new(id.Value);
 
@@ -22,6 +24,8 @@ public static class ProcessEventsIdentifierExtensions
     /// </summary>
     /// <param name="id">The events correlation identifier to convert.</param>
     /// <returns>A new <see cref="EricksonLopez.Processes.Abstractions.CorrelationId"/> with the same value.</returns>
+    /// <exception cref="ArgumentNullException"><paramref name="id"/> is an uninitialized <see langword="default"/> value.</exception>
+    /// <exception cref="ArgumentException">The underlying value of <paramref name="id"/> is empty or white-space.</exception>
     public static CorrelationId ToProcessesCorrelationId(this EricksonLopez.Events.Identifiers.CorrelationId id) =>
         new(id.Value);
 
@@ -30,6 +34,8 @@ public static class ProcessEventsIdentifierExtensions
     /// </summary>
     /// <param name="id">The process causation identifier to convert.</param>
     /// <returns>A new <see cref="EricksonLopez.Events.Identifiers.CausationId"/> with the same value.</returns>
+    /// <exception cref="ArgumentNullException"><paramref name="id"/> is an uninitialized <see langword="default"/> value.</exception>
+    /// <exception cref="ArgumentException">The underlying value of <paramref name="id"/> is empty or white-space.</exception>
     public static EricksonLopez.Events.Identifiers.CausationId ToEventsCausationId(this CausationId id) =>
         new(id.Value);
 
@@ -38,6 +44,8 @@ public static class ProcessEventsIdentifierExtensions
     /// </summary>
     /// <param name="id">The events causation identifier to convert.</param>
     /// <returns>A new <see cref="EricksonLopez.Processes.Abstractions.CausationId"/> with the same value.</returns>
+    /// <exception cref="ArgumentNullException"><paramref name="id"/> is an uninitialized <see langword="default"/> value.</exception>
+    /// <exception cref="ArgumentException">The underlying value of <paramref name="id"/> is empty or white-space.</exception>
     public static CausationId ToProcessesCausationId(this EricksonLopez.Events.Identifiers.CausationId id) =>
         new(id.Value);
 }

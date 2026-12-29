@@ -8,14 +8,15 @@ Thank you for using **`EricksonLopez.Processes`**! This document outlines our su
 
 Before opening an issue or asking a question, please consult the extensive technical documentation available in this repository:
 
-- 📖 [**Architecture & Diagrams**](docs/architecture/architecture-and-diagrams.md): System architecture, execution sequence diagrams, and finite state machine models.
-- 📚 [**API Reference**](docs/guides/api-reference.md): Comprehensive documentation of all public types, interfaces, identifiers, and methods.
-- 🍳 [**Cookbook**](docs/guides/cookbook.md): 12 ready-to-use, verified code recipes for common process manager and saga patterns.
-- 🌟 [**Showcase Guide**](docs/showcase/index.md): 11 progressive levels (Level 00 to Level 10) in `samples/EricksonLopez.Processes.Showcase`.
-- 🔧 [**Troubleshooting Guide**](docs/guides/troubleshooting.md): Diagnosis and solutions for common concurrency, persistence, and state transition issues.
-- ⚡ [**Performance Guide**](docs/guides/performance-guide.md): Zero-allocation guidelines, CAS tuning, and Native AOT optimization.
-- 🔄 [**Migration Guide**](docs/guides/migration-guide.md): Multi-version schema migrations using `ProcessStateMigrationPipeline`.
-- ❓ [**Frequently Asked Questions (FAQ)**](docs/guides/faq.md): Conceptual differences, design choices, and common inquiries.
+- 🌐 [**Official Portal & Library Landing**](https://ericksonlopez.dev/libraries/processes/): Official ecosystem landing, [Conceptual Docs](https://ericksonlopez.dev/docs/processes/), and [API Reference](https://ericksonlopez.dev/api-reference/processes/).
+- 📖 [**Architecture & Diagrams**](docs/architecture.md): System architecture, execution sequence diagrams, and finite state machine models.
+- 📚 [**API Reference**](docs/api-reference.md): Comprehensive documentation of all public types, interfaces, identifiers, and methods.
+- 🍳 [**Cookbook**](docs/cookbook.md): Ready-to-use, verified code recipes for common process manager and saga patterns.
+- 🌟 [**Showcase Guide**](docs/showcase/index.md): 12 progressive levels (Level 00 to Level 11) in `samples/EricksonLopez.Processes.Showcase`.
+- 🔧 [**Troubleshooting Guide**](docs/troubleshooting.md): Diagnosis and solutions for common concurrency, persistence, and state transition issues.
+- ⚡ [**Performance Guide**](docs/performance.md): Zero-allocation guidelines, BenchmarkDotNet results, and Native AOT optimization.
+- 🔄 [**Migration Guide (v2 to v3)**](docs/migration-v3.md): Breaking changes (`BC-015`–`BC-036`) and upgrade guidance.
+- ❓ [**Frequently Asked Questions (FAQ)**](docs/faq.md): Conceptual differences, design choices, and common inquiries.
 
 ---
 

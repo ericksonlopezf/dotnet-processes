@@ -28,20 +28,17 @@
 
 ```mermaid
 flowchart TD
-    TRANS["Transition: ProcessExecutionResult.Effects"] --> CHECK{Effect Type}
-    CHECK -->|ProcessEffect.Command| MED["MediatorProcessDispatcher → IMediator"]
-    CHECK -->|ProcessEffect.Event| EVT["EventProcessDispatcher → IEventPublisher"]
-    CHECK -->|Any Effect| OBX["OutboxProcessDispatcher → IOutboxTransactionContext"]
+    TRANS["Transition: ProcessExecutionResult.Effects"] --> CHECK{"Effect Type"}
+    CHECK -->|"ProcessEffect.Command"| MED["MediatorProcessDispatcher to IMediator"]
+    CHECK -->|"ProcessEffect.Event"| EVT["EventProcessDispatcher to IEventPublisher"]
+    CHECK -->|"Any Effect"| OBX["OutboxProcessDispatcher to IOutboxTransactionContext"]
 ```
 
 ---
 
 ## Showcase Execution
 
-Executable code:
-- `samples/EricksonLopez.Processes.Showcase/Level04_AdvancedIntegration/Level04OutboxIntegrationDemo.cs`
-- `samples/EricksonLopez.Processes.Showcase/Level04_AdvancedIntegration/Level04MediatorIntegrationDemo.cs`
-- `samples/EricksonLopez.Processes.Showcase/Level04_AdvancedIntegration/Level04EventsIntegrationDemo.cs`
+Executable code: `samples/EricksonLopez.Processes.Showcase/Levels/Level04_AdvancedIntegration.cs`
 
 ```bash
 dotnet run --project samples/EricksonLopez.Processes.Showcase -- --level=4

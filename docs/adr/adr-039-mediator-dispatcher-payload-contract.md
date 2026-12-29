@@ -49,4 +49,4 @@ private async ValueTask DispatchPayloadAsync(object? payload, ProcessId processI
   - Zero breaking changes (`OnUnrecognizedPayload` defaults to `null`).
   - 100% Native AOT compliance.
 - **Negative**:
-  - Full static payload guarantees remain deferred to v3.0 (ADR-037).
+  - Untyped `object?` payloads rely on runtime interface pattern matching and diagnostic callbacks; compile-time strongly-typed payload contracts are governed by ADR-037.

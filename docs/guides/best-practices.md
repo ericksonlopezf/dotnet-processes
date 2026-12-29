@@ -11,17 +11,17 @@ Architectural best practices, design rules, and anti-patterns for `EricksonLopez
 Always define state as immutable `sealed record`. Use `with` expressions for updates.
 
 ```csharp
-// ✅ Correct — immutable record
+// ✅ Correct — immutable record and non-destructive mutation via 'with'
 public sealed record OrderState(
     string OrderId,
     bool PaymentCharged,
-    bool InventoryReserved) : IProcessState;
-
-// ✅ Correct — non-destructive mutation via 'with'
-var updated = state with { PaymentCharged = true };
+    bool InventoryReserved) : IProcessState
+{
+    public OrderState MarkPaymentCharged() => this with { PaymentCharged = true };
+}
 
 // ❌ Wrong — mutable class
-public class OrderState : IProcessState
+public class MutableOrderState : IProcessState
 {
     public bool PaymentCharged { get; set; }  // Never
 }
@@ -59,11 +59,11 @@ public ValueTask<ProcessTransitionResult<MyState>> HandleAsync(
 }
 
 // ❌ Wrong — I/O inside handler
-public async ValueTask<ProcessTransitionResult<MyState>> HandleAsync(
+public async ValueTask<ProcessTransitionResult<MyState>> HandleWrongAsync(
     MyState state, MyEvent e, ProcessContext ctx)
 {
-    await _httpClient.PostAsync(...);  // Never — breaks OCC retry idempotency
-    return ...;
+    await _httpClient.PostAsync("https://payments.example/charge", null, ctx.CancellationToken);  // Never — breaks OCC retry idempotency
+    return ProcessTransitionResult<MyState>.Advance(state, ProcessStatus.Running);
 }
 ```
 
@@ -115,7 +115,7 @@ public ValueTask<ProcessTransitionResult<MyState>> CompensateAsync(
             ProcessTransitionResult<MyState>.Advance(
                 state with { PaymentCharged = false },
                 ProcessStatus.Compensating,
-                effects: [new ProcessEffect.Command(new RefundPaymentCommand(...))])),
+                effects: [new ProcessEffect.Command(new RefundPaymentCommand(action.ActionName))])),
         _ => ValueTask.FromResult(
             ProcessTransitionResult<MyState>.Fail(state, $"Unknown compensation step: {action.StepName}"))
     };
@@ -143,11 +143,11 @@ services.AddTransient<IProcessHandler<OrderState, OrderCreatedEvent>, OrderSaga>
 
 ### Isolate Store Per Test
 
-Each test should use its own `InMemoryProcessStore<TState>` to avoid cross-test state leakage. See the [Cookbook Recipe 7](cookbook.md#recipe-7-in-memory-testing-with-inmemoryprocessstore).
+Each test should use its own `InMemoryProcessStore<TState>` to avoid cross-test state leakage. See the [Cookbook Recipe 7](cookbook.md#recipe-7-unit-testing--occ-resilience-with-test-doubles).
 
 ### Test State Migrations Independently
 
-Migration logic should be unit-tested with known input/output fixtures before deploying to production. See the [Migration Guide](migration-guide.md#testing-migrations).
+Migration logic should be unit-tested with known input/output fixtures before deploying to production. See the [Migration Guide](migration-guide.md#7-best-practices).
 
 ### Use `FaultInjectingProcessStore` for Resilience Tests
 

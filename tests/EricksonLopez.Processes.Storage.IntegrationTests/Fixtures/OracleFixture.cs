@@ -7,17 +7,11 @@ using Xunit;
 
 namespace EricksonLopez.Processes.Storage.IntegrationTests.Fixtures;
 
-/// <summary>
-/// Manages the shared Oracle Testcontainers instance lifecycle for integration testing.
-/// </summary>
 public sealed class OracleFixture : IAsyncLifetime
 {
     private readonly OracleContainer _oracle = new OracleBuilder("gvenzl/oracle-free:23-slim-faststart")
         .Build();
 
-    /// <summary>
-    /// Gets the connection string to the running Oracle container.
-    /// </summary>
     public string ConnectionString => _oracle.GetConnectionString();
 
     public async Task InitializeAsync()
@@ -37,6 +31,7 @@ public sealed class OracleFixture : IAsyncLifetime
                     REVISION NUMBER(19) NOT NULL,
                     CORRELATION_ID VARCHAR2(128) NOT NULL,
                     STATE_PAYLOAD CLOB NOT NULL,
+                    RECORDED_COMPENSATIONS CLOB DEFAULT ''[]'' NOT NULL,
                     CREATED_AT VARCHAR2(35) NOT NULL,
                     UPDATED_AT VARCHAR2(35) NOT NULL,
                     COMPLETED_AT VARCHAR2(35) NULL
@@ -59,9 +54,6 @@ public sealed class OracleFixture : IAsyncLifetime
         await _oracle.DisposeAsync();
     }
 
-    /// <summary>
-    /// Restarts the container to simulate a database crash or connection drop.
-    /// </summary>
     public async Task RestartAsync()
     {
         await _oracle.StopAsync();

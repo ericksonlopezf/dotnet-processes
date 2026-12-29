@@ -182,8 +182,25 @@ Instead of writing manual Dapper or ADO.NET queries, applications can reference 
 builder.Services.AddSingleton<IProcessStateSerializer<OrderState>>(
     new SystemTextJsonProcessStateSerializer<OrderState>(OrderJsonContext.Default.OrderState));
 
-// 2. Register official PostgreSQL process store
+// 2. Register official PostgreSQL process store (with optional ADR-046 transactional projection & sweeper)
 builder.Services.AddPostgreSqlProcessStore<OrderState>(
     connectionString: "Host=localhost;Database=orders;Username=postgres;Password=secret",
     tableName: "order_processes");
+
+builder.Services.AddPostgreSqlProcessProjectionWriter<OrderState, OrderSummaryProjectionWriter>();
+builder.Services.AddPostgreSqlProcessSweeper<OrderState>(options =>
+{
+    options.TableName = "order_processes";
+    options.StaleThreshold = TimeSpan.FromMinutes(5);
+    options.BatchSize = 100;
+});
 ```
+
+### ADR-046 Schema, GIN Index, Transactional Projections & Advisory-Locked Sweeper
+
+`PostgreSqlProcessSchema.GenerateSchemaDdl("order_processes")` emits:
+- `idx_order_processes_correlation_id` (B-tree index on `correlation_id`)
+- `idx_order_processes_status_updated_at` (composite index on `(status, updated_at)` for sweeper scans)
+- `idx_order_processes_state_payload_gin` (`USING GIN (state_payload)` for JSONB containment queries)
+
+When an `IProcessProjectionWriter<TState>` is registered, `PostgreSqlProcessStore<TState>` opens or reuses a `NpgsqlTransaction` and commits both the optimistic CAS state write and the relational projection update atomically. `PostgreSqlProcessSweeper<TState>` uses `pg_try_advisory_xact_lock` so only one worker replica sweeps stale non-terminal instances at a time.

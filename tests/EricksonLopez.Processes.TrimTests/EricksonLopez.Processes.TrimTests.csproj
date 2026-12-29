@@ -2,9 +2,8 @@
   <PropertyGroup>
     <IsPackable>false</IsPackable>
     <IsTestProject>true</IsTestProject>
-    <!-- Trim analysis is enforced at build time by the global Directory.Build.props
-         (EnableTrimAnalyzer=true, TreatWarningsAsErrors=true).
-         This project verifies that all public APIs remain trim-compatible at test runtime. -->
+    <EnableTrimAnalyzer>true</EnableTrimAnalyzer>
+    <EnableAotAnalyzer>true</EnableAotAnalyzer>
   </PropertyGroup>
 
   <ItemGroup>

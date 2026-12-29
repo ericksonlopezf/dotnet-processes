@@ -7,17 +7,11 @@ using Xunit;
 
 namespace EricksonLopez.Processes.Storage.IntegrationTests.Fixtures;
 
-/// <summary>
-/// Manages the shared PostgreSQL Testcontainers instance lifecycle for integration testing.
-/// </summary>
 public sealed class PostgreSqlFixture : IAsyncLifetime
 {
     private readonly PostgreSqlContainer _postgres = new PostgreSqlBuilder("postgres:16-alpine")
         .Build();
 
-    /// <summary>
-    /// Gets the connection string to the running PostgreSQL container.
-    /// </summary>
     public string ConnectionString => _postgres.GetConnectionString();
 
     public async Task InitializeAsync()
@@ -37,6 +31,7 @@ public sealed class PostgreSqlFixture : IAsyncLifetime
                 revision BIGINT NOT NULL,
                 correlation_id TEXT NOT NULL,
                 state_payload JSONB NOT NULL,
+                recorded_compensations JSONB NOT NULL DEFAULT '[]'::jsonb,
                 created_at TIMESTAMPTZ NOT NULL,
                 updated_at TIMESTAMPTZ NOT NULL,
                 completed_at TIMESTAMPTZ NULL
@@ -53,9 +48,6 @@ public sealed class PostgreSqlFixture : IAsyncLifetime
         await _postgres.DisposeAsync();
     }
 
-    /// <summary>
-    /// Restarts the container to simulate a database crash or connection drop.
-    /// </summary>
     public async Task RestartAsync()
     {
         await _postgres.StopAsync();

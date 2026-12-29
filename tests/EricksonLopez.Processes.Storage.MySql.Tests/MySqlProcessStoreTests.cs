@@ -373,6 +373,7 @@ public sealed class MySqlProcessStoreTests : IClassFixture<MySqlFixture>
                     revision BIGINT NOT NULL,
                     correlation_id VARCHAR(128) NOT NULL,
                     state_payload LONGTEXT NOT NULL,
+                    recorded_compensations LONGTEXT NOT NULL,
                     created_at VARCHAR(35) NOT NULL,
                     updated_at VARCHAR(35) NOT NULL,
                     completed_at VARCHAR(35) NULL,
@@ -438,5 +439,103 @@ public sealed class MySqlProcessStoreTests : IClassFixture<MySqlFixture>
 
         var actEmptyConn = () => services.AddMySqlProcessStore<SampleOrderState>("   ");
         actEmptyConn.Should().Throw<ArgumentException>().WithParameterName("connectionString");
+    }
+
+    [Fact]
+    public async Task BeginTransactionScope_ConnectionScope_ActiveTracing_AndLengthGuards_AreVerified()
+    {
+        _store.QuotedTableName.Should().Be("`process_instances`");
+
+        var recordedSpans = new System.Collections.Concurrent.ConcurrentBag<System.Diagnostics.Activity>();
+        using var listener = new System.Diagnostics.ActivityListener
+        {
+            ShouldListenTo = source => source.Name == "EricksonLopez.Processes",
+            Sample = (ref System.Diagnostics.ActivityCreationOptions<System.Diagnostics.ActivityContext> _) => System.Diagnostics.ActivitySamplingResult.AllDataAndRecorded,
+            ActivityStopped = a => recordedSpans.Add(a)
+        };
+        System.Diagnostics.ActivitySource.AddActivityListener(listener);
+
+        await using var closedConn = new MySqlConnection(_fixture.ConnectionString);
+        await using var openConn = new MySqlConnection(_fixture.ConnectionString);
+        await openConn.OpenAsync();
+        await using var txRollback = await openConn.BeginTransactionAsync();
+
+        Action closedAct = () => _store.BeginTransactionScope(closedConn, txRollback);
+        closedAct.Should().Throw<ArgumentException>();
+
+        var rbId = ProcessId.NewId();
+        var rbInstance = ProcessInstance<SampleOrderState>.Create(
+            rbId,
+            ProcessType.From("order.mysql.tx"),
+            ProcessVersion.Initial,
+            CorrelationId.From($"corr-rb-{rbId.Value:N}"),
+            new SampleOrderState("cust-rb", 10m, false),
+            DateTimeOffset.UtcNow);
+
+        using (_store.BeginTransactionScope(openConn, txRollback))
+        {
+            (await _store.SaveAsync(rbInstance)).Should().Be(ProcessSaveResult.Success);
+            (await _store.GetByIdAsync(rbId)).Should().NotBeNull();
+        }
+        await txRollback.RollbackAsync();
+        (await _store.GetByIdAsync(rbId)).Should().BeNull();
+
+        await using var txCommit = await openConn.BeginTransactionAsync();
+        var cmId = ProcessId.NewId();
+        var cmCorr = CorrelationId.From($"corr-cm-{cmId.Value:N}");
+        var cmInstance = ProcessInstance<SampleOrderState>.Create(
+            cmId,
+            ProcessType.From("order.mysql.tx"),
+            ProcessVersion.Initial,
+            cmCorr,
+            new SampleOrderState("cust-cm", 20m, true),
+            DateTimeOffset.UtcNow);
+
+        using (_store.BeginTransactionScope(openConn, txCommit))
+        {
+            (await _store.SaveAsync(cmInstance)).Should().Be(ProcessSaveResult.Success);
+        }
+        await txCommit.CommitAsync();
+        (await _store.GetByCorrelationIdAsync(cmCorr)).Should().NotBeNull();
+
+        var beforeOpens = _store.ConnectionOpenCount;
+        await using (var outerScope = await _store.BeginConnectionScopeAsync())
+        {
+            outerScope.Should().NotBeNull();
+            await using var innerScope = await _store.BeginConnectionScopeAsync();
+            innerScope.Should().NotBeNull();
+
+            var parallelReads = await Task.WhenAll(
+                _store.GetByIdAsync(cmId).AsTask(),
+                _store.GetByIdAsync(cmId).AsTask(),
+                _store.GetByCorrelationIdAsync(cmCorr).AsTask());
+            parallelReads[0].Should().NotBeNull();
+        }
+        _store.ConnectionOpenCount.Should().BeGreaterThan(beforeOpens);
+
+        var overlongCorr = CorrelationId.From(new string('c', 129));
+        var overlongInst = ProcessInstance<SampleOrderState>.Create(
+            ProcessId.NewId(),
+            ProcessType.From("order.mysql"),
+            ProcessVersion.Initial,
+            overlongCorr,
+            new SampleOrderState("cust", 1m, false),
+            DateTimeOffset.UtcNow);
+        Func<Task> actLongSave = async () => await _store.SaveAsync(overlongInst);
+        await actLongSave.Should().ThrowAsync<ArgumentException>();
+        Func<Task> actLongLookup = async () => await _store.GetByCorrelationIdAsync(overlongCorr);
+        await actLongLookup.Should().ThrowAsync<ArgumentException>();
+
+        recordedSpans.Should().Contain(a =>
+            a.OperationName == "db.save" &&
+            Equals(a.GetTagItem("db.system"), "mysql") &&
+            Equals(a.GetTagItem("db.collection.name"), "process_instances") &&
+            Equals(a.GetTagItem("process.id"), cmId.Value.ToString()) &&
+            Equals(a.GetTagItem("process.revision"), 1L));
+        recordedSpans.Should().Contain(a =>
+            a.OperationName == "db.get_by_id" &&
+            Equals(a.GetTagItem("db.system"), "mysql") &&
+            Equals(a.GetTagItem("db.collection.name"), "process_instances") &&
+            Equals(a.GetTagItem("process.id"), cmId.Value.ToString()));
     }
 }

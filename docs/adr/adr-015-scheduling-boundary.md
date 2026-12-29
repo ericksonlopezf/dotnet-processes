@@ -22,7 +22,7 @@ We adopt **Option 2: Prohibit scheduler implementation in core; express scheduli
 The process library models what must happen upon receiving a scheduled trigger (e.g. `InvoiceExpiredEvent`), but delegates the physical timer mechanism to infrastructure.
 
 ## Rationale
-- Scheduling is an infrastructure concern with many enterprise-grade solutions (Hangfire, Quartz.NET, Cloud Tasks, AWS EventBridge).
+- Scheduling is an infrastructure concern already served by dedicated schedulers (Hangfire, Quartz.NET, Cloud Tasks, AWS EventBridge).
 - Prevents bloat, concurrency bugs, and database lock contention inside the process library.
 
 ## Consequences

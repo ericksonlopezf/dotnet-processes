@@ -45,7 +45,7 @@ In distributed systems and microservice architectures, business workflows spanni
 
 ## 5. Showcase Implementation
 
-Inspect the executable code in `samples/EricksonLopez.Processes.Showcase/Level00_Conceptual/ConceptualOverview.cs`:
+Inspect the executable code in `samples/EricksonLopez.Processes.Showcase/Levels/Level00_Conceptual.cs`:
 ```bash
 dotnet run --project samples/EricksonLopez.Processes.Showcase -- --level=0
 ```

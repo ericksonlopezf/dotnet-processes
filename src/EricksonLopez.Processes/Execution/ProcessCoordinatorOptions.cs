@@ -19,6 +19,10 @@ public sealed class ProcessCoordinatorOptions
     /// <summary>
     /// Gets or sets the maximum number of optimistic concurrency retry attempts.
     /// </summary>
+    /// <value>
+    /// A non-negative integer count of retry attempts. Negative values are clamped to <c>0</c>.
+    /// The default value is <c>3</c>.
+    /// </value>
     public int MaxConcurrencyRetries
     {
         get => _maxConcurrencyRetries;
@@ -26,9 +30,12 @@ public sealed class ProcessCoordinatorOptions
     }
 
     /// <summary>
-    /// Gets or sets the initial backoff delay used for retrying on concurrency conflicts.
+    /// Gets or sets the initial backoff delay for retrying on concurrency conflicts.
     /// </summary>
-    /// <exception cref="ArgumentOutOfRangeException"><paramref name="value"/> is less than or equal to <see cref="TimeSpan.Zero"/></exception>
+    /// <value>
+    /// A strictly positive <see cref="TimeSpan"/> duration. The default value is <c>50</c> milliseconds (<c>TimeSpan.FromMilliseconds(50)</c>).
+    /// </value>
+    /// <exception cref="ArgumentOutOfRangeException"><paramref name="value"/> is less than or equal to <see cref="TimeSpan.Zero"/>.</exception>
     public TimeSpan InitialBackoffDelay
     {
         get => _initialBackoffDelay;
@@ -45,6 +52,10 @@ public sealed class ProcessCoordinatorOptions
     /// <summary>
     /// Gets or sets the maximum number of compensation steps allowed before throwing an exception to prevent infinite saga growth.
     /// </summary>
+    /// <value>
+    /// A non-negative integer count of recorded compensation steps. Negative values are clamped to <c>0</c>.
+    /// The default value is <c>1000</c>.
+    /// </value>
     public int MaxCompensations
     {
         get => _maxCompensations;

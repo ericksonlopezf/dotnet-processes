@@ -6,19 +6,24 @@ namespace EricksonLopez.Processes.Abstractions;
 /// <summary>
 /// Specifies the logical process type identifier for a process state or definition class.
 /// </summary>
+/// <remarks>
+/// This attribute targets classes and structs (<see cref="AttributeTargets.Class"/> | <see cref="AttributeTargets.Struct"/>),
+/// is non-inherited, and permits a single application per type.
+/// </remarks>
 [AttributeUsage(AttributeTargets.Class | AttributeTargets.Struct, Inherited = false, AllowMultiple = false)]
 public sealed class ProcessTypeAttribute : Attribute
 {
     /// <summary>
-    /// Gets the unique logical process type identifier.
+    /// Gets the non-empty, non-whitespace logical process type identifier.
     /// </summary>
     public string ProcessType { get; }
 
     /// <summary>
-    /// Initializes a new instance of the <see cref="ProcessTypeAttribute"/> class with the specified process type.
+    /// Binds the decorated process state or definition type to <paramref name="processType"/>.
     /// </summary>
-    /// <param name="processType">The logical process type identifier.</param>
-    /// <exception cref="ArgumentException"><paramref name="processType"/> is <see langword="null"/> or white-space</exception>
+    /// <param name="processType">Non-empty, non-whitespace logical process type identifier.</param>
+    /// <exception cref="ArgumentNullException"><paramref name="processType"/> is <see langword="null"/>.</exception>
+    /// <exception cref="ArgumentException"><paramref name="processType"/> is empty or consists only of white-space characters.</exception>
     public ProcessTypeAttribute(string processType)
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(processType);

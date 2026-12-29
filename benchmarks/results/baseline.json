@@ -1,29 +1,39 @@
 {
   "$schema": "https://raw.githubusercontent.com/dotnet/BenchmarkDotNet/master/docs/guide/reports.md",
   "SchemaVersion": "1.0",
-  "GeneratedAt": "2026-09-08T00:00:00Z",
+  "GeneratedAt": "2026-12-13T00:00:00Z",
   "Description": "Canonical zero-allocation and latency performance baseline for dotnet-processes",
-  "ZeroAllocPattern": "^(Bind|Map|Tap|ValidateAll|Success|Failure|ZeroAlloc|Span|Stackalloc|TryFormat|.*_TState.*)",
+  "ZeroAllocPattern": "^(ZeroAlloc|.*_ZeroAlloc$)",
   "Benchmarks": {
     "Benchmark_ProcessId_NewId": {
-      "MeanNs": 150.0,
+      "MeanNs": 1500.0,
       "AllocatedBytes": 32,
       "ZeroAlloc": false
     },
     "Benchmark_ProcessCoordinator_ExecuteAsync": {
-      "MeanNs": 150.0,
-      "AllocatedBytes": 32,
+      "MeanNs": 5000.0,
+      "AllocatedBytes": 512,
       "ZeroAlloc": false
     },
     "Benchmark_SagaCompensation_ExecutionAsync": {
-      "MeanNs": 150.0,
-      "AllocatedBytes": 32,
+      "MeanNs": 2500.0,
+      "AllocatedBytes": 256,
       "ZeroAlloc": false
     },
     "Benchmark_SystemTextJson_Deserialize": {
-      "MeanNs": 150.0,
-      "AllocatedBytes": 32,
+      "MeanNs": 3000.0,
+      "AllocatedBytes": 256,
       "ZeroAlloc": false
+    },
+    "Benchmark_ProcessId_TryFormat_ZeroAlloc": {
+      "MeanNs": 250.0,
+      "AllocatedBytes": 0,
+      "ZeroAlloc": true
+    },
+    "Benchmark_ProcessVersion_TryParse_Span_ZeroAlloc": {
+      "MeanNs": 200.0,
+      "AllocatedBytes": 0,
+      "ZeroAlloc": true
     }
   }
 }

@@ -12,8 +12,8 @@ All contributors and maintainers are expected to abide by our [Code of Conduct](
 
 ## 2. Prerequisites & Environment Setup
 
-- **.NET SDK**: .NET 10.0 SDK pinned to `10.0.100` via `global.json` (`rollForward: latestMinor`, `allowPrerelease: true`).
-- **C# Language Version**: C# Preview (`LangVersion=preview`).
+- **.NET SDK**: .NET 10.0 SDK pinned to `10.0.100` via `global.json` (`rollForward: latestFeature`, `allowPrerelease: false`).
+- **C# Language Version**: C# 14 (`LangVersion=14.0`).
 - **IDE**: Visual Studio 2022 / 2025, JetBrains Rider 2024.3+, or Visual Studio Code with C# Dev Kit.
 - **Docker**: Required only for running database integration tests with Testcontainers (`Storage.IntegrationTests`).
 
@@ -28,7 +28,10 @@ All contributors and maintainers are expected to abide by our [Code of Conduct](
 dotnet restore EricksonLopez.Processes.slnx
 
 # Build the solution in Release configuration with zero warnings
-dotnet build EricksonLopez.Processes.slnx -c Release --no-restore
+dotnet build EricksonLopez.Processes.slnx -c Release -warnaserror --no-restore
+
+# Run the repository governance compliance gate
+powershell -NoProfile -ExecutionPolicy Bypass -File scripts/verify-compliance.ps1
 ```
 
 ### Running Tests
@@ -86,6 +89,7 @@ When writing or modifying code in this repository:
 3. **Pure State Transitions**: Handlers implementing `IProcessHandler<TState, in TEvent>` must be pure, deterministic transition functions that yield `ProcessEffect` records without performing external network I/O.
 4. **Optimistic Concurrency Control (OCC)**: State commits must execute through atomic Compare-And-Swap (CAS) token updates via monotonic `Revision` numbers.
 5. **Clean Architecture Boundaries**: `EricksonLopez.Processes.Abstractions` must have **zero** external or third-party package dependencies (BCL only).
+6. **Ecosystem Compiler & File Invariants**: Maintain `<ImplicitUsings>disable</ImplicitUsings>`, `<Nullable>enable</Nullable>`, strictly one top-level type (`Count == 1`) per `.cs` file in `src/`, Roy Osherove test naming (`Method_Scenario_Result`), 100% English prose/comments, and ASCII `Erickson Lopez` metadata.
 
 ---
 

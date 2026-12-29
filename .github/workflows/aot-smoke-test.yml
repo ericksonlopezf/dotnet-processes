@@ -33,6 +33,9 @@ env:
   DOTNET_NOLOGO: true
   DOTNET_SKIP_FIRST_TIME_EXPERIENCE: true
 
+permissions:
+  contents: read
+
 jobs:
   aot-smoke-test:
     name: NativeAOT Smoke Test
@@ -44,12 +47,9 @@ jobs:
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
 
       - name: Setup .NET
-        uses: actions/setup-dotnet@a98b56852c35b8e3190ac28c8c2271da59106c68 # v6.0.0
+        uses: actions/setup-dotnet@0f4a354dd5547a28c70b7853dbd95d5b67886e73 # v6.1.0
         with:
-          dotnet-version: |
-            8.0.x
-            9.0.x
-            10.0.x
+          dotnet-version: "10.0.x"
 
       - name: Restore Strong Name key
         env:
@@ -57,6 +57,7 @@ jobs:
         run: |
           if [ -n "$SNK_KEY" ]; then
             echo "$SNK_KEY" | tr -d '\n\r ' | base64 --decode > EricksonLopez.snk
+            echo "PublicSign=false" >> "$GITHUB_ENV"
           fi
 
       - name: Install NativeAOT prerequisites (clang, lld, zlib)
@@ -76,6 +77,7 @@ jobs:
           --runtime linux-x64
           --self-contained
           -p:PublishAot=true
+          -p:TrimmerSingleWarn=false
           -p:TreatWarningsAsErrors=true
           -p:WarningLevel=5
           --output ./aot-output
@@ -89,10 +91,16 @@ jobs:
           ./aot-output/NativeAotSample
           echo "Exit code: $?"
 
+      - name: Clean up Strong Name key
+        if: always()
+        run: |
+          shred -u -z EricksonLopez.snk 2>/dev/null || rm -f EricksonLopez.snk
+          git checkout -- EricksonLopez.snk
+
       # ─── Upload binary for debugging if needed ────────────────────────────
       - name: Upload AOT artifacts (on failure)
         if: failure()
-        uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: aot-output-${{ github.run_id }}
           path: ./aot-output/

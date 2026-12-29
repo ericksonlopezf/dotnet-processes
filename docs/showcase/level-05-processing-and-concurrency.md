@@ -9,12 +9,12 @@
 1. **Optimistic Concurrency Control Loop (OCC CAS)**:
    - Monotonic `Revision` token.
    - `FaultInjectingProcessStore<TState>` to simulate concurrent CAS collisions on demand.
-   - Linear backoff formula: `delay = InitialBackoffDelay * attempt`.
+   - Exponential backoff formula with cryptographic PRNG jitter (`CreateExponentialBackoffStrategy`).
    - Automatic retry loop up to `MaxConcurrencyRetries` before raising `ConcurrencyConflictException`.
 
 2. **Composite Correlation Keys**:
    - `CompositeCorrelationKey.From(...)` with 2, 3, or 4 parts.
-   - Deterministic `CorrelationId` generation via SHA-256 hashing (UUIDv5) for atomic partition routing in distributed clusters.
+   - Deterministic `CorrelationId` generation via little-endian SHA-256 hashing of escaped segments for partition routing in distributed clusters.
 
 3. **Complete Catalog of `ProcessEffect` Variants**:
    - `ProcessEffect.Command`: `GetPayload<T>()`, `TryGetPayload<T>()`.
@@ -32,25 +32,22 @@ sequenceDiagram
     participant Worker2 as Worker B (Collides)
     participant Store as IProcessStore
     
-    Worker1->>Store: SaveAsync (expects Rev 1 -> saves Rev 2)
-    Store-->>Worker1: ProcessSaveResult.Success
+    Worker1->>Store: "SaveAsync (expects Rev 1, saves Rev 2)"
+    Store-->>Worker1: "ProcessSaveResult.Success"
     
-    Worker2->>Store: SaveAsync (expects Rev 1 -> collision!)
-    Store-->>Worker2: ProcessSaveResult.ConcurrencyConflict
-    Note over Worker2: Linear backoff (InitialBackoffDelay * 1)
-    Worker2->>Store: GetByIdAsync (reloads state with Rev 2)
-    Worker2->>Store: SaveAsync (expects Rev 2 -> saves Rev 3)
-    Store-->>Worker2: ProcessSaveResult.Success
+    Worker2->>Store: "SaveAsync (expects Rev 1, collision)"
+    Store-->>Worker2: "ProcessSaveResult.ConcurrencyConflict"
+    Note over Worker2: Jittered exponential backoff delay
+    Worker2->>Store: "GetByIdAsync (reloads state with Rev 2)"
+    Worker2->>Store: "SaveAsync (expects Rev 2, saves Rev 3)"
+    Store-->>Worker2: "ProcessSaveResult.Success"
 ```
 
 ---
 
 ## Showcase Execution
 
-Executable code:
-- `samples/EricksonLopez.Processes.Showcase/Level05_ProcessingAndConcurrency/Level05ConcurrencyRetryDemo.cs`
-- `samples/EricksonLopez.Processes.Showcase/Level05_ProcessingAndConcurrency/Level05CompositeKeyDemo.cs`
-- `samples/EricksonLopez.Processes.Showcase/Level05_ProcessingAndConcurrency/Level05AllEffectsDemo.cs`
+Executable code: `samples/EricksonLopez.Processes.Showcase/Levels/Level05_ProcessingAndConcurrency.cs`
 
 ```bash
 dotnet run --project samples/EricksonLopez.Processes.Showcase -- --level=5

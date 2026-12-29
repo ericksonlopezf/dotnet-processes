@@ -46,6 +46,7 @@ public class StorageContractsAndExceptionsTests
             ValueTask.FromResult(StoredInstance is not null && StoredInstance.CorrelationId == correlationId ? StoredInstance : null);
     }
 
+#pragma warning disable CS0618
     private sealed class InMemorySnapshotRepo : ISagaSnapshotRepository<TestOrderState>
     {
         private readonly Dictionary<ProcessId, (Revision Revision, TestOrderState State)> _snapshots = new();
@@ -66,6 +67,7 @@ public class StorageContractsAndExceptionsTests
             return ValueTask.FromResult<(Revision Revision, TestOrderState State)?>(null);
         }
     }
+#pragma warning restore CS0618
 
     #region ProcessStateRecord & ProcessSaveResult Tests
 
@@ -169,6 +171,7 @@ public class StorageContractsAndExceptionsTests
         notExists.Should().BeFalse();
     }
 
+#pragma warning disable CS0618
     [Fact]
     public async Task ISagaSnapshotRepository_Implementation_ShouldSaveAndRetrieveSnapshots()
     {
@@ -187,6 +190,7 @@ public class StorageContractsAndExceptionsTests
         snapshot!.Value.Revision.Should().Be(revision);
         snapshot.Value.State.Should().Be(state);
     }
+#pragma warning restore CS0618
 
     #endregion
 

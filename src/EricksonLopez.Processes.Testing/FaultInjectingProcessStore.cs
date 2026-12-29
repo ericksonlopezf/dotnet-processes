@@ -14,7 +14,15 @@ public sealed class FaultInjectingProcessStore<TState> : IProcessStore<TState>
     where TState : notnull
 {
     private readonly IProcessStore<TState> _innerStore;
+    private readonly Lock _configGate = new();
     private int _concurrencyConflictsToSimulate;
+    private ProcessSaveResult? _forcedSaveResult;
+    private Exception? _exceptionToThrowOnSave;
+    private Exception? _exceptionToThrowOnGet;
+    private Exception? _exceptionToThrowOnExists;
+    private bool? _forcedExistsResult;
+    private Exception? _exceptionToThrowOnGetByCorrelationId;
+    private ProcessInstance<TState>? _forcedGetByCorrelationIdResult;
 
     /// <summary>
     /// Initializes a new instance of the <see cref="FaultInjectingProcessStore{TState}"/> class with an optional inner store.
@@ -35,74 +43,117 @@ public sealed class FaultInjectingProcessStore<TState> : IProcessStore<TState>
     /// </summary>
     public int ConcurrencyConflictsToSimulate
     {
-        get => _concurrencyConflictsToSimulate;
-        set => _concurrencyConflictsToSimulate = Math.Max(0, value);
+        get => Volatile.Read(ref _concurrencyConflictsToSimulate);
+        set => Volatile.Write(ref _concurrencyConflictsToSimulate, Math.Max(0, value));
     }
 
     /// <summary>
     /// Gets or sets a forced <see cref="ProcessSaveResult"/> to return unconditionally on saves.
     /// </summary>
-    public ProcessSaveResult? ForcedSaveResult { get; set; }
+    public ProcessSaveResult? ForcedSaveResult
+    {
+        get { lock (_configGate) { return _forcedSaveResult; } }
+        set { lock (_configGate) { _forcedSaveResult = value; } }
+    }
 
     /// <summary>
     /// Gets or sets an exception to throw unconditionally during <see cref="SaveAsync"/>.
     /// </summary>
-    public Exception? ExceptionToThrowOnSave { get; set; }
+    public Exception? ExceptionToThrowOnSave
+    {
+        get => Volatile.Read(ref _exceptionToThrowOnSave);
+        set => Volatile.Write(ref _exceptionToThrowOnSave, value);
+    }
 
     /// <summary>
     /// Gets or sets an exception to throw unconditionally during <see cref="GetByIdAsync"/>.
     /// </summary>
-    public Exception? ExceptionToThrowOnGet { get; set; }
+    public Exception? ExceptionToThrowOnGet
+    {
+        get => Volatile.Read(ref _exceptionToThrowOnGet);
+        set => Volatile.Write(ref _exceptionToThrowOnGet, value);
+    }
 
     /// <summary>
     /// Gets or sets an exception to throw unconditionally during <see cref="ExistsAsync"/>.
     /// </summary>
-    public Exception? ExceptionToThrowOnExists { get; set; }
+    public Exception? ExceptionToThrowOnExists
+    {
+        get => Volatile.Read(ref _exceptionToThrowOnExists);
+        set => Volatile.Write(ref _exceptionToThrowOnExists, value);
+    }
 
     /// <summary>
     /// Gets or sets a forced result to return unconditionally during <see cref="ExistsAsync"/>.
     /// </summary>
-    public bool? ForcedExistsResult { get; set; }
+    public bool? ForcedExistsResult
+    {
+        get { lock (_configGate) { return _forcedExistsResult; } }
+        set { lock (_configGate) { _forcedExistsResult = value; } }
+    }
 
     /// <summary>
     /// Gets or sets an exception to throw unconditionally during <see cref="GetByCorrelationIdAsync"/>.
     /// </summary>
-    public Exception? ExceptionToThrowOnGetByCorrelationId { get; set; }
+    public Exception? ExceptionToThrowOnGetByCorrelationId
+    {
+        get => Volatile.Read(ref _exceptionToThrowOnGetByCorrelationId);
+        set => Volatile.Write(ref _exceptionToThrowOnGetByCorrelationId, value);
+    }
 
     /// <summary>
     /// Gets or sets a forced result to return unconditionally during <see cref="GetByCorrelationIdAsync"/>.
     /// </summary>
-    public ProcessInstance<TState>? ForcedGetByCorrelationIdResult { get; set; }
+    public ProcessInstance<TState>? ForcedGetByCorrelationIdResult
+    {
+        get => Volatile.Read(ref _forcedGetByCorrelationIdResult);
+        set => Volatile.Write(ref _forcedGetByCorrelationIdResult, value);
+    }
 
     /// <inheritdoc />
+    /// <exception cref="OperationCanceledException"><paramref name="cancellationToken"/> has been canceled.</exception>
+    public ValueTask<IAsyncDisposable?> BeginConnectionScopeAsync(CancellationToken cancellationToken = default)
+    {
+        cancellationToken.ThrowIfCancellationRequested();
+        return _innerStore.BeginConnectionScopeAsync(cancellationToken);
+    }
+
+    /// <inheritdoc />
+    /// <exception cref="OperationCanceledException"><paramref name="cancellationToken"/> has been canceled.</exception>
     public ValueTask<ProcessInstance<TState>?> GetByIdAsync(ProcessId id, CancellationToken cancellationToken = default)
     {
-        if (ExceptionToThrowOnGet is not null)
+        cancellationToken.ThrowIfCancellationRequested();
+        var ex = ExceptionToThrowOnGet;
+        if (ex is not null)
         {
-            throw ExceptionToThrowOnGet;
+            throw ex;
         }
 
         return _innerStore.GetByIdAsync(id, cancellationToken);
     }
 
     /// <inheritdoc />
+    /// <exception cref="ArgumentNullException"><paramref name="instance"/> is <see langword="null"/>.</exception>
+    /// <exception cref="OperationCanceledException"><paramref name="cancellationToken"/> has been canceled.</exception>
     public ValueTask<ProcessSaveResult> SaveAsync(ProcessInstance<TState> instance, CancellationToken cancellationToken = default)
     {
         ArgumentNullException.ThrowIfNull(instance);
+        cancellationToken.ThrowIfCancellationRequested();
 
-        if (ExceptionToThrowOnSave is not null)
+        var ex = ExceptionToThrowOnSave;
+        if (ex is not null)
         {
-            throw ExceptionToThrowOnSave;
+            throw ex;
         }
 
-        if (ForcedSaveResult.HasValue)
+        var forced = ForcedSaveResult;
+        if (forced.HasValue)
         {
-            return ValueTask.FromResult(ForcedSaveResult.Value);
+            return ValueTask.FromResult(forced.Value);
         }
 
-        if (_concurrencyConflictsToSimulate > 0)
+        if (TryConsumeSimulatedConflict())
         {
-            Interlocked.Decrement(ref _concurrencyConflictsToSimulate);
             return ValueTask.FromResult(ProcessSaveResult.ConcurrencyConflict);
         }
 
@@ -110,37 +161,59 @@ public sealed class FaultInjectingProcessStore<TState> : IProcessStore<TState>
     }
 
     /// <inheritdoc />
+    /// <exception cref="OperationCanceledException"><paramref name="cancellationToken"/> has been canceled.</exception>
     public ValueTask<bool> ExistsAsync(ProcessId id, CancellationToken cancellationToken = default)
     {
-        if (ExceptionToThrowOnExists is not null)
+        cancellationToken.ThrowIfCancellationRequested();
+        var ex = ExceptionToThrowOnExists;
+        if (ex is not null)
         {
-            throw ExceptionToThrowOnExists;
+            throw ex;
         }
 
-        if (ForcedExistsResult.HasValue)
+        var forced = ForcedExistsResult;
+        if (forced.HasValue)
         {
-            return ValueTask.FromResult(ForcedExistsResult.Value);
+            return ValueTask.FromResult(forced.Value);
         }
 
         return _innerStore.ExistsAsync(id, cancellationToken);
     }
 
     /// <inheritdoc />
+    /// <exception cref="OperationCanceledException"><paramref name="cancellationToken"/> has been canceled.</exception>
     public ValueTask<ProcessInstance<TState>?> GetByCorrelationIdAsync(CorrelationId correlationId, CancellationToken cancellationToken = default)
     {
-        if (ExceptionToThrowOnGetByCorrelationId is not null)
+        cancellationToken.ThrowIfCancellationRequested();
+        var ex = ExceptionToThrowOnGetByCorrelationId;
+        if (ex is not null)
         {
-            throw ExceptionToThrowOnGetByCorrelationId;
+            throw ex;
         }
 
-        if (ForcedGetByCorrelationIdResult is not null)
+        var forced = ForcedGetByCorrelationIdResult;
+        if (forced is not null)
         {
-            return ValueTask.FromResult<ProcessInstance<TState>?>(ForcedGetByCorrelationIdResult);
+            return ValueTask.FromResult<ProcessInstance<TState>?>(forced);
         }
 
         return _innerStore.GetByCorrelationIdAsync(correlationId, cancellationToken);
     }
+
+    private bool TryConsumeSimulatedConflict()
+    {
+        while (true)
+        {
+            var current = Volatile.Read(ref _concurrencyConflictsToSimulate);
+            if (current <= 0)
+            {
+                return false;
+            }
+
+            if (Interlocked.CompareExchange(ref _concurrencyConflictsToSimulate, current - 1, current) == current)
+            {
+                return true;
+            }
+        }
+    }
 }
-
-
-

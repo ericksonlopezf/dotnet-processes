@@ -38,9 +38,7 @@ flowchart LR
 
 ## Showcase Execution
 
-Executable code:
-- `samples/EricksonLopez.Processes.Showcase/Level10_EnterpriseArchitecture/Level10SchemaMigrationDemo.cs`
-- `samples/EricksonLopez.Processes.Showcase/Level10_EnterpriseArchitecture/Level10NativeAotDemo.cs`
+Executable code: `samples/EricksonLopez.Processes.Showcase/Levels/Level10_EnterpriseArchitecture.cs`
 
 ```bash
 dotnet run --project samples/EricksonLopez.Processes.Showcase -- --level=10

@@ -10,6 +10,7 @@ namespace EricksonLopez.Processes.Testing.Doubles;
 public sealed class TestOrderCreatedCorrelation : IProcessCorrelation<TestOrderCreatedEvent>
 {
     /// <inheritdoc />
+    /// <exception cref="ArgumentNullException"><paramref name="event"/> is <see langword="null"/>.</exception>
     public ProcessId ExtractProcessId(TestOrderCreatedEvent @event)
     {
         ArgumentNullException.ThrowIfNull(@event);
@@ -17,6 +18,7 @@ public sealed class TestOrderCreatedCorrelation : IProcessCorrelation<TestOrderC
     }
 
     /// <inheritdoc />
+    /// <exception cref="ArgumentNullException"><paramref name="event"/> is <see langword="null"/>.</exception>
     public CorrelationId ExtractCorrelationId(TestOrderCreatedEvent @event)
     {
         ArgumentNullException.ThrowIfNull(@event);

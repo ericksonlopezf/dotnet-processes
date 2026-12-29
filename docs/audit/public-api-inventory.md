@@ -113,7 +113,7 @@ This document constitutes the **official inventory and single source of truth** 
 | Name | Namespace | Responsibility | Dependencies | Use Cases | Complexity Level | Existing Example |
 |---|---|---|---|---|---|---|
 | `SystemTextJsonProcessStateSerializer<TState>` | `EricksonLopez.Processes.SystemTextJson` | Optimized, trimming-safe, and AOT-ready implementation of `IProcessStateSerializer<TState>` with `JsonTypeInfo<TState>`. | `System.Text.Json` | High-performance JSON serialization for relational database storage. | Basic | Yes (Level 02, 10) |
-| `ProcessJsonSerializerOptions` | `EricksonLopez.Processes.SystemTextJson` | Configures or creates `JsonSerializerOptions` equipped with converters for `ProcessId`, `CorrelationId`, `CausationId`, `MessageId`, `ProcessType`, `ProcessVersion`, and `Revision`. | `System.Text.Json` | Seamless JSON serialization across Web APIs and external serializers. | Intermediate | Yes (Level 02) |
+| `ProcessJsonSerializerOptions` | `EricksonLopez.Processes.SystemTextJson` | Configures or creates `JsonSerializerOptions` equipped with converters for `ProcessId`, `CorrelationId`, `CausationId`, `MessageId`, `ProcessType`, `ProcessVersion`, and `Revision`. | `System.Text.Json` | Consistent JSON serialization across Web APIs and external serializers. | Intermediate | Yes (Level 02) |
 | JSON Converters (`ProcessIdJsonConverter`, etc.) | `EricksonLopez.Processes.SystemTextJson` | Individual converters for each identifier value object. | `JsonConverter<T>` | AOT-safe, reflection-free JSON serialization and deserialization. | Advanced | Yes (Level 02) |
 
 ---

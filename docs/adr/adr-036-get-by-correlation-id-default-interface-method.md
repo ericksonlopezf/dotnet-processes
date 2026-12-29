@@ -52,7 +52,7 @@ ValueTask<ProcessInstance<TState>?> GetByCorrelationIdAsync(
 
 ## Consequences
 - **Positive**:
-  - Seamless non-breaking evolution of the storage contract.
+  - Non-breaking evolution of the storage contract via a default interface implementation.
   - Production storage engines provide indexed correlation lookups.
 - **Negative**:
   - Default `null` return value represents "unsupported / not found", documented explicitly in XML docs.

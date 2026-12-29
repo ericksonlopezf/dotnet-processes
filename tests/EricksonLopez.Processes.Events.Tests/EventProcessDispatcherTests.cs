@@ -14,6 +14,7 @@ using Xunit;
 
 namespace EricksonLopez.Processes.Events.Tests;
 
+[Collection("ActivityListenerIsolation")]
 public sealed class EventProcessDispatcherTests
 {
     private readonly IEventPublisher _eventPublisher = Substitute.For<IEventPublisher>();

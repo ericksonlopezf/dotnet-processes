@@ -371,8 +371,7 @@ Provides Native AOT, reflection-free state serialization implementing `IProcessS
 
 ## `ProcessJsonSerializerOptions`
 Static helper methods configuring standard `JsonSerializerOptions` with all strongly typed identifier converters:
-- `ProcessJsonSerializerOptions.Default`: Read-only pre-configured options instance.
-- `ProcessJsonSerializerOptions.Create()`: Creates a new `JsonSerializerOptions` instance with all 7 strongly typed converters registered.
+- `ProcessJsonSerializerOptions.Create(IJsonTypeInfoResolver? typeInfoResolver = null)`: Creates a new `JsonSerializerOptions` instance with all 7 strongly typed converters registered and `MaxDepth = 64`.
 - `ProcessJsonSerializerOptions.Configure(JsonSerializerOptions options)`: Registers all process converters onto an existing `JsonSerializerOptions` instance.
 
 ## Specialized JSON Converters

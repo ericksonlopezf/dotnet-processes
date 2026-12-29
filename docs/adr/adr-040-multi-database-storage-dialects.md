@@ -17,7 +17,7 @@ public interface IProcessStore<TState> where TState : notnull
     ValueTask<ProcessInstance<TState>?> GetByIdAsync(ProcessId id, CancellationToken cancellationToken = default);
     ValueTask<ProcessSaveResult> SaveAsync(ProcessInstance<TState> instance, CancellationToken cancellationToken = default);
     ValueTask<bool> ExistsAsync(ProcessId id, CancellationToken cancellationToken = default);
-    ValueTask<ProcessInstance<TState>?> GetByCorrelationIdAsync(CorrelationId correlationId, CancellationToken cancellationToken = default) => ...;
+    ValueTask<ProcessInstance<TState>?> GetByCorrelationIdAsync(CorrelationId correlationId, CancellationToken cancellationToken = default);
 }
 ```
 

@@ -15,6 +15,7 @@ using NSubstitute;
 using Xunit;
 
 [Trait("Category", "Unit")]
+[Collection("ActivityListenerIsolation")]
 public class MediatorProcessDispatcherTests
 {
     private readonly IMediator _mediator = Substitute.For<IMediator>();
@@ -598,9 +599,70 @@ public class MediatorProcessDispatcherTests
         await _mediator.DidNotReceiveWithAnyArgs().Publish(default(INotification)!, default);
         await _mediator.DidNotReceiveWithAnyArgs().Send(default(ICommand<bool>)!, default);
     }
+
+    public sealed record DecoupledDomainCommand(Guid OrderId, decimal Total);
+    public sealed record DecoupledDomainEvent(Guid OrderId, string Status);
+    public sealed record MediatedOrderCommand(Guid OrderId, decimal Total) : ICommand<bool>;
+    public sealed record MediatedGuidOrderCommand(Guid OrderId) : ICommand<Guid>;
+    public sealed record MediatedOrderNotification(Guid OrderId, string Status) : INotification;
+
+    [Fact]
+    public async Task API02_MediatorProcessDispatcher_DispatchesDecoupledDomainCommandsAndEventsViaConfiguredAdapters()
+    {
+        var services = new ServiceCollection();
+        services.AddSingleton(_mediator);
+        services.AddProcessesMediator(options =>
+        {
+            options.MapCommand<DecoupledDomainCommand>(cmd => new MediatedOrderCommand(cmd.OrderId, cmd.Total));
+            options.MapNotification<DecoupledDomainEvent>(evt => new MediatedOrderNotification(evt.OrderId, evt.Status));
+        });
+
+        using var provider = services.BuildServiceProvider();
+        var dispatcher = provider.GetRequiredService<IMediatorProcessDispatcher>();
+
+        var orderId = Guid.NewGuid();
+        var effects = new ProcessEffect[]
+        {
+            new ProcessEffect.Command(new DecoupledDomainCommand(orderId, 500m)),
+            new ProcessEffect.Command(new MediatedGuidOrderCommand(orderId)),
+            new ProcessEffect.Event(new DecoupledDomainEvent(orderId, "Confirmed"))
+        };
+
+        await dispatcher.DispatchEffectsAsync(effects, ProcessId.From(orderId));
+
+        await _mediator.Received(1).Send(
+            Arg.Is<ICommand<bool>>(c => c is MediatedOrderCommand && ((MediatedOrderCommand)c).OrderId == orderId),
+            Arg.Any<CancellationToken>());
+        await _mediator.Received(1).Send(
+            Arg.Is<ICommand<Guid>>(c => c is MediatedGuidOrderCommand && ((MediatedGuidOrderCommand)c).OrderId == orderId),
+            Arg.Any<CancellationToken>());
+        await _mediator.Received(1).Publish(
+            Arg.Is<MediatedOrderNotification>(n => n.OrderId == orderId && n.Status == "Confirmed"),
+            Arg.Any<CancellationToken>());
+    }
+
+    [Fact]
+    public async Task COMPAT05_MediatorProcessDispatcher_EmitsOpenTelemetryMessagingDispatchProducerSpan()
+    {
+        var captured = new List<System.Diagnostics.Activity>();
+        using var listener = new System.Diagnostics.ActivityListener
+        {
+            ShouldListenTo = source => source.Name == ProcessDiagnostics.SourceName,
+            Sample = (ref System.Diagnostics.ActivityCreationOptions<System.Diagnostics.ActivityContext> _) =>
+                System.Diagnostics.ActivitySamplingResult.AllDataAndRecorded,
+            ActivityStopped = activity => captured.Add(activity)
+        };
+        System.Diagnostics.ActivitySource.AddActivityListener(listener);
+
+        var dispatcher = new MediatorProcessDispatcher(_mediator);
+        var pid = ProcessId.NewId();
+
+        await dispatcher.DispatchEffectAsync(
+            new ProcessEffect.Event(new SampleProcessNotification("TracedEvent")),
+            pid);
+
+        captured.Should().Contain(a =>
+            a.OperationName == "messaging.dispatch" &&
+            a.Kind == System.Diagnostics.ActivityKind.Producer);
+    }
 }
-
-
-
-
-

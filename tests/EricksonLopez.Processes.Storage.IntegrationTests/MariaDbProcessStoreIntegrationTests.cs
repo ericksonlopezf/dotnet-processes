@@ -9,6 +9,8 @@ using EricksonLopez.Processes.Storage.MariaDb;
 using EricksonLopez.Processes.SystemTextJson;
 using Xunit;
 
+[assembly: CollectionBehavior(DisableTestParallelization = true)]
+
 namespace EricksonLopez.Processes.Storage.IntegrationTests;
 
 [Trait("Category", "Integration")]

@@ -29,10 +29,10 @@ graph TD
 
     subgraph DISPATCH["4. Side-Effect Intent Dispatch Layer"]
         RES --> EFFECTS["ProcessEffect Collection"]
-        EFFECTS -->|Command| DISP_MED["MediatorProcessDispatcher → IMediator"]
-        EFFECTS -->|Event| DISP_EVT["EventProcessDispatcher → IEventPublisher"]
-        EFFECTS -->|Durable Outbox| DISP_OBX["OutboxProcessDispatcher → IProcessOutbox"]
-        EFFECTS -->|Timeout| SCHED["Host Scheduler / Background Worker"]
+        EFFECTS -->|"Command"| DISP_MED["MediatorProcessDispatcher to IMediator"]
+        EFFECTS -->|"Event"| DISP_EVT["EventProcessDispatcher to IEventPublisher"]
+        EFFECTS -->|"Durable Outbox"| DISP_OBX["OutboxProcessDispatcher to IProcessOutboxDispatcher"]
+        EFFECTS -->|"Timeout"| SCHED["Host Scheduler / Background Worker"]
     end
 
     subgraph OBSERVABILITY["5. Observability & Telemetry Layer"]
@@ -47,25 +47,25 @@ graph TD
 ```mermaid
 graph TD
     subgraph "Tier 0 — Pure Contracts (Zero Dependencies)"
-        ABS["EricksonLopez.Processes.Abstractions<br/>(net10.0 + netstandard2.0)"]
+        ABS["EricksonLopez.Processes.Abstractions (net10.0 + netstandard2.0)"]
     end
 
     subgraph "Tier 1 — Core Engine & Tooling"
-        CORE["EricksonLopez.Processes<br/>(net10.0)"]
-        GEN["EricksonLopez.Processes.Generator<br/>(Roslyn Source Generator)"]
-        ANA["EricksonLopez.Processes.Analyzers<br/>(Roslyn Diagnostic Analyzer)"]
+        CORE["EricksonLopez.Processes (net10.0)"]
+        GEN["EricksonLopez.Processes.Generator (Roslyn Source Generator)"]
+        ANA["EricksonLopez.Processes.Analyzers (Roslyn Diagnostic Analyzer)"]
     end
 
     subgraph "Tier 2 — Infrastructure & DI"
-        DI["EricksonLopez.Processes.DependencyInjection<br/>(net10.0)"]
-        STJ["EricksonLopez.Processes.SystemTextJson<br/>(net10.0)"]
-        TST["EricksonLopez.Processes.Testing<br/>(net10.0)"]
+        DI["EricksonLopez.Processes.DependencyInjection (net10.0)"]
+        STJ["EricksonLopez.Processes.SystemTextJson (net10.0)"]
+        TST["EricksonLopez.Processes.Testing (net10.0)"]
     end
 
     subgraph "Tier 3 — Side-Effect Dispatch Bridges"
-        EVT["EricksonLopez.Processes.Events<br/>(net10.0)"]
-        MED["EricksonLopez.Processes.Mediator<br/>(net10.0)"]
-        OBX["EricksonLopez.Processes.Outbox<br/>(net10.0)"]
+        EVT["EricksonLopez.Processes.Events (net10.0)"]
+        MED["EricksonLopez.Processes.Mediator (net10.0)"]
+        OBX["EricksonLopez.Processes.Outbox (net10.0)"]
     end
 
     subgraph "Tier 4 — RDBMS Persistence Adapters"
@@ -102,17 +102,17 @@ graph TD
 
 ```mermaid
 stateDiagram-v2
-    [*] --> Initialized : In-memory instantiation (ProcessInstance.Create)
-    Initialized --> Running : First transition executed (canInitiate=true)
-    Running --> Running : Advance(Running)
-    Running --> Suspended : Suspend() (Awaiting event or timeout deadline)
-    Suspended --> Running : Event received / Timeout expired
-    Running --> Completed : Complete() (Terminal success)
-    Running --> Compensating : Compensate() (Failure triggering Saga rollback)
-    Compensating --> Compensating : AdvanceCompensation(Compensating)
-    Compensating --> Compensated : AdvanceCompensation(Compensated)
-    Compensating --> Failed : CompensationFailedException / Retries exhausted
-    Running --> Failed : Fail() (Unrecoverable terminal failure)
+    [*] --> Initialized : "In-memory instantiation (ProcessInstance.Create)"
+    Initialized --> Running : "First transition executed (canInitiate=true)"
+    Running --> Running : "Advance(Running)"
+    Running --> Suspended : "Suspend() (Awaiting event or timeout deadline)"
+    Suspended --> Running : "Event received / Timeout expired"
+    Running --> Completed : "Complete() (Terminal success)"
+    Running --> Compensating : "Compensate() (Failure triggering Saga rollback)"
+    Compensating --> Compensating : "AdvanceCompensation(Compensating)"
+    Compensating --> Compensated : "AdvanceCompensation(Compensated)"
+    Compensating --> Failed : "Compensation failure / Retries exhausted"
+    Running --> Failed : "Fail() (Unrecoverable terminal failure)"
     Completed --> [*]
     Compensated --> [*]
     Failed --> [*]
@@ -127,37 +127,37 @@ stateDiagram-v2
 ```mermaid
 sequenceDiagram
     autonumber
-    participant Host as Host Application
-    participant Coord as ProcessCoordinator&lt;TState&gt;
-    participant Store as IProcessStore&lt;TState&gt;
-    participant Handler as IProcessHandler&lt;TState, TEvent&gt;
-    participant Diag as ProcessDiagnostics
+    participant Host as "Host Application"
+    participant Coord as "ProcessCoordinator<TState>"
+    participant Store as "IProcessStore<TState>"
+    participant Handler as "IProcessHandler<TState, TEvent>"
+    participant Diag as "ProcessDiagnostics"
 
-    Host->>Coord: ExecuteAsync(handler, correlation, event, canInitiate)
+    Host->>Coord: "ExecuteAsync(handler, correlation, event, canInitiate)"
     loop OCC Retries (up to MaxConcurrencyRetries)
-        Coord->>Store: GetByIdAsync(processId, ct)
-        Store-->>Coord: ProcessInstance&lt;TState&gt;?
-        alt Instance not found and canInitiate == false
-            Coord-->>Host: throw ProcessNotFoundException
-        else Instance loaded or created
-            Coord->>Handler: HandleAsync(state, event, context)
-            Handler-->>Coord: ProcessTransitionResult&lt;TState&gt;
-            Coord->>Store: SaveAsync(instanceWithNextRevision, ct)
-            alt SaveAsync returns Success
-                Store-->>Coord: ProcessSaveResult.Success
-                Coord->>Diag: RecordTransitionDuration(...)
-                Coord-->>Host: ProcessExecutionResult&lt;TState&gt; (Instance, Effects)
-            else SaveAsync returns ConcurrencyConflict
-                Store-->>Coord: ProcessSaveResult.ConcurrencyConflict
-                Coord->>Diag: RecordConcurrencyConflict(...)
-                Note over Coord: Linear backoff delay (InitialBackoffDelay * attempt)
-            else SaveAsync returns PersistenceError or NotFound
-                Store-->>Coord: PersistenceError / NotFound
-                Coord-->>Host: Returns ProcessExecutionResult with corresponding SaveResult
+        Coord->>Store: "GetByIdAsync(processId, ct)"
+        Store-->>Coord: "ProcessInstance<TState>?"
+        alt "Instance not found and canInitiate == false"
+            Coord-->>Host: "throw ProcessNotFoundException"
+        else "Instance loaded or created"
+            Coord->>Handler: "HandleAsync(state, event, context)"
+            Handler-->>Coord: "ProcessTransitionResult<TState>"
+            Coord->>Store: "SaveAsync(instanceWithNextRevision, ct)"
+            alt "SaveAsync returns Success"
+                Store-->>Coord: "ProcessSaveResult.Success"
+                Coord->>Diag: "RecordTransitionDuration(...)"
+                Coord-->>Host: "ProcessExecutionResult<TState> (Instance, Effects)"
+            else "SaveAsync returns ConcurrencyConflict"
+                Store-->>Coord: "ProcessSaveResult.ConcurrencyConflict"
+                Coord->>Diag: "RecordConcurrencyConflict(...)"
+                Note over Coord: Jittered exponential backoff delay
+            else "SaveAsync returns PersistenceError or NotFound"
+                Store-->>Coord: "PersistenceError / NotFound"
+                Coord-->>Host: "Returns ProcessExecutionResult with SaveResult"
             end
         end
     end
-    Note over Coord: If OCC retries exhausted → throw ConcurrencyConflictException
+    Note over Coord: If OCC retries exhausted, throw ConcurrencyConflictException
 ```
 
 ---
@@ -167,22 +167,22 @@ sequenceDiagram
 ```mermaid
 sequenceDiagram
     autonumber
-    participant Coord as ProcessCoordinator&lt;TState&gt;
-    participant Engine as SagaCompensationEngine
-    participant Saga as ISaga&lt;TState&gt; &amp; ICompensationHandler&lt;TState&gt;
-    participant Store as IProcessStore&lt;TState&gt;
+    participant Coord as "ProcessCoordinator<TState>"
+    participant Engine as "SagaCompensationEngine"
+    participant Saga as "ISaga<TState> & ICompensationHandler<TState>"
+    participant Store as "IProcessStore<TState>"
 
-    Note over Coord: Failure event received → HandleAsync yields Compensate()
-    Coord->>Engine: CompensateAsync(processId, recordedCompensations, saga, ct)
+    Note over Coord: Failure event received, HandleAsync yields Compensate()
+    Coord->>Engine: "CompensateAsync(processId, recordedCompensations, saga, ct)"
     Note over Engine: Inverts compensation history stack (LIFO order)
     loop For each CompensationStep in reverse LIFO order
-        Engine->>Saga: CompensateAsync(state, action, context)
-        Saga-->>Engine: ProcessTransitionResult&lt;TState&gt;.Advance(Compensating, effects)
-        Engine->>Store: SaveAsync(instance in Compensating status)
+        Engine->>Saga: "CompensateAsync(state, action, context)"
+        Saga-->>Engine: "ProcessTransitionResult<TState>.Advance(Compensating, effects)"
+        Engine->>Store: "SaveAsync(instance in Compensating status)"
     end
     Note over Engine: All compensation steps executed successfully
-    Engine->>Store: SaveAsync(instance in Compensated status)
-    Engine-->>Coord: ProcessExecutionResult (Status = Compensated)
+    Engine->>Store: "SaveAsync(instance in Compensated status)"
+    Engine-->>Coord: "ProcessExecutionResult (Status = Compensated)"
 ```
 
 ---
@@ -196,10 +196,10 @@ flowchart LR
     end
 
     subgraph EFFECT_DISPATCHERS["Effect Dispatchers"]
-        RES -->|ProcessEffect.Command| MED["MediatorProcessDispatcher"]
-        RES -->|ProcessEffect.Event| EVT["EventProcessDispatcher"]
-        RES -->|Any ProcessEffect| OBX["OutboxProcessDispatcher"]
-        RES -->|ProcessEffect.ScheduleTimeout| SCH["Host Application Scheduler"]
+        RES -->|"ProcessEffect.Command"| MED["MediatorProcessDispatcher"]
+        RES -->|"ProcessEffect.Event"| EVT["EventProcessDispatcher"]
+        RES -->|"Any ProcessEffect"| OBX["OutboxProcessDispatcher"]
+        RES -->|"ProcessEffect.ScheduleTimeout"| SCH["Host Application Scheduler"]
     end
 
     subgraph DOWNSTREAM["Downstream Systems"]
@@ -217,13 +217,13 @@ flowchart LR
 ```mermaid
 graph TD
     STORE["IProcessStore&lt;TState&gt;"]
-    
-    STORE --> PG["PostgreSqlProcessStore<br/>• Driver: Npgsql<br/>• CAS: WHERE revision = @Revision<br/>• Serialization: Native JSONB"]
-    STORE --> SS["SqlServerProcessStore<br/>• Driver: Microsoft.Data.SqlClient<br/>• CAS: WHERE Revision = @Revision<br/>• Optimized with Snapshot isolation"]
-    STORE --> SL["SqliteProcessStore<br/>• Driver: Microsoft.Data.Sqlite<br/>• Embedded zero-allocation<br/>• Ideal for testing and edge"]
-    STORE --> MY["MySqlProcessStore<br/>• Driver: MySqlConnector<br/>• CAS: WHERE revision = @Revision"]
-    STORE --> MA["MariaDbProcessStore<br/>• Driver: MySqlConnector<br/>• Native MariaDB dialect syntax"]
-    STORE --> OR["OracleProcessStore<br/>• Driver: Oracle.ManagedDataAccess.Core<br/>• Native CLOB and UPPERCASE identifiers"]
+
+    STORE --> PG["PostgreSqlProcessStore | Npgsql | WHERE revision = @Revision | JSONB"]
+    STORE --> SS["SqlServerProcessStore | SqlClient | WHERE Revision = @Revision | UPDLOCK"]
+    STORE --> SL["SqliteProcessStore | Microsoft.Data.Sqlite | ON CONFLICT CAS | Embedded"]
+    STORE --> MY["MySqlProcessStore | MySqlConnector | WHERE revision = @Revision | JSON"]
+    STORE --> MA["MariaDbProcessStore | MySqlConnector | Native MariaDB Dialect"]
+    STORE --> OR["OracleProcessStore | Oracle.ManagedDataAccess.Core | CLOB & UPPERCASE"]
 ```
 
 ---
@@ -234,13 +234,13 @@ graph TD
 flowchart LR
     STORED["Database: Serialized State v1"] --> DESER["IProcessStateSerializer.Deserialize"]
     DESER --> V1["OrderStateV1"]
-    
+
     subgraph PIPELINE["ProcessStateMigrationPipeline"]
-        V1 --> STEP1["IProcessStateMigrator&lt;V1, V2&gt;.Migrate"]
+        V1 --> STEP1["IProcessStateMigrator<V1, V2>.Migrate"]
         STEP1 --> V2["OrderStateV2"]
-        V2 --> STEP2["IProcessStateMigrator&lt;V2, V3&gt;.Migrate"]
+        V2 --> STEP2["IProcessStateMigrator<V2, V3>.Migrate"]
         STEP2 --> V3["OrderStateV3 (Target Current Schema)"]
     end
-    
+
     V3 --> EXEC["ProcessCoordinator.ExecuteAsync Continues Execution"]
 ```

@@ -56,7 +56,12 @@ public class ProcessCoordinatorTests
         IProcessHandler<OrderState, OrderFailed>,
         IProcessHandler<OrderState, OrderCompensated>
     {
-        public ProcessType Type => ProcessType.From("order.fulfillment");
+        public OrderFulfillmentProcessHandler(string typeName = "order.fulfillment")
+        {
+            Type = ProcessType.From(typeName);
+        }
+
+        public ProcessType Type { get; }
         public ProcessVersion Version => ProcessVersion.Initial;
 
         public CausationId? LastReceivedCausationId { get; private set; }
@@ -116,7 +121,12 @@ public class ProcessCoordinatorTests
         IProcess<OrderState>,
         ICompensationHandler<OrderState>
     {
-        public ProcessType Type => ProcessType.From("order.saga");
+        public TestOrderSaga(string typeName = "order.saga")
+        {
+            Type = ProcessType.From(typeName);
+        }
+
+        public ProcessType Type { get; }
         public ProcessVersion Version => ProcessVersion.Initial;
 
         public bool ShouldFailCompensation { get; set; }
@@ -381,7 +391,8 @@ public class ProcessCoordinatorTests
             correlation: new PaymentCompletedCorrelation(),
             eventMessage: new PaymentCompleted(failOrderId),
             canInitiate: false);
-        dupFailed.IsSuccess.Should().BeTrue();
+        dupFailed.IsPersisted.Should().BeTrue();
+        dupFailed.IsSuccess.Should().BeFalse();
         dupFailed.Instance.Status.Should().Be(ProcessStatus.Failed);
 
         // Duplicate on compensated instance
@@ -567,12 +578,19 @@ public class ProcessCoordinatorTests
     [Fact]
     public async Task ExecuteAsync_WithActiveActivityListener_ShouldPopulateActivityTags()
     {
+        var orderId = Guid.NewGuid();
         Activity? capturedActivity = null;
         using var listener = new ActivityListener
         {
             ShouldListenTo = s => s.Name == ProcessDiagnostics.SourceName,
             Sample = (ref ActivityCreationOptions<ActivityContext> _) => ActivitySamplingResult.AllDataAndRecorded,
-            ActivityStarted = a => capturedActivity = a
+            ActivityStopped = a =>
+            {
+                if (string.Equals(a.GetTagItem("process.id") as string, orderId.ToString(), StringComparison.Ordinal))
+                {
+                    capturedActivity = a;
+                }
+            }
         };
         ActivitySource.AddActivityListener(listener);
 
@@ -580,7 +598,6 @@ public class ProcessCoordinatorTests
         var coordinator = new ProcessCoordinator<OrderState>(store);
         var handler = new OrderFulfillmentProcessHandler();
         var correlation = new OrderCreatedCorrelation();
-        var orderId = Guid.NewGuid();
 
         var result = await coordinator.ExecuteAsync(
             handler: handler,
@@ -608,6 +625,7 @@ public class ProcessCoordinatorTests
         var conflictCount = 0L;
         var durationCount = 0;
 
+        const string isolatedProcessType = "order.fulfillment.metrics.exec";
         using var listener = new MeterListener();
         listener.InstrumentPublished = (instrument, l) =>
         {
@@ -618,15 +636,25 @@ public class ProcessCoordinatorTests
         };
         listener.SetMeasurementEventCallback<long>((instrument, measurement, tags, _) =>
         {
-            if (instrument.Name == "processes.started") startedCount += measurement;
-            else if (instrument.Name == "processes.completed") completedCount += measurement;
-            else if (instrument.Name == "processes.failed") failedCount += measurement;
-            else if (instrument.Name == "processes.compensated") compensatedCount += measurement;
-            else if (instrument.Name == "processes.concurrency_conflicts") conflictCount += measurement;
+            if (!tags.ToArray().Any(t => t.Key == "process.type" && (string?)t.Value == isolatedProcessType))
+            {
+                return;
+            }
+
+            if (instrument.Name == "processes.started") Interlocked.Add(ref startedCount, measurement);
+            else if (instrument.Name == "processes.completed") Interlocked.Add(ref completedCount, measurement);
+            else if (instrument.Name == "processes.failed") Interlocked.Add(ref failedCount, measurement);
+            else if (instrument.Name == "processes.compensated") Interlocked.Add(ref compensatedCount, measurement);
+            else if (instrument.Name == "processes.concurrency_conflicts") Interlocked.Add(ref conflictCount, measurement);
         });
         listener.SetMeasurementEventCallback<double>((instrument, measurement, tags, _) =>
         {
-            if (instrument.Name == "processes.transition.duration") durationCount++;
+            if (!tags.ToArray().Any(t => t.Key == "process.type" && (string?)t.Value == isolatedProcessType))
+            {
+                return;
+            }
+
+            if (instrument.Name == "processes.transition.duration") Interlocked.Increment(ref durationCount);
         });
         listener.Start();
 
@@ -635,7 +663,7 @@ public class ProcessCoordinatorTests
             ConcurrencyConflictsToSimulate = 1
         };
         var coordinator = new ProcessCoordinator<OrderState>(store, options: new ProcessCoordinatorOptions { MaxConcurrencyRetries = 2 });
-        var handler = new OrderFulfillmentProcessHandler();
+        var handler = new OrderFulfillmentProcessHandler(isolatedProcessType);
 
         // 1. Initial creation with 1 simulated conflict -> verifies started, conflict and duration
         var order1 = Guid.NewGuid();
@@ -681,7 +709,7 @@ public class ProcessCoordinatorTests
             eventMessage: new OrderCompensated(order3),
             canInitiate: false);
 
-        startedCount.Should().Be(4);
+        startedCount.Should().Be(3);
         conflictCount.Should().Be(1);
         completedCount.Should().Be(1);
         failedCount.Should().Be(1);
@@ -743,11 +771,12 @@ public class ProcessCoordinatorTests
         var coordinator = new ProcessCoordinator<OrderState>(store);
         var saga = new TestOrderSaga();
         var processId = ProcessId.NewId();
-        var initial = ProcessInstance<OrderState>.Create(
+        var created = ProcessInstance<OrderState>.Create(
             processId, saga.Type, saga.Version, CorrelationId.NewId(),
-            new OrderState("cust", 100m, true, true), DateTimeOffset.UtcNow)
-            .Advance(new OrderState("cust", 100m, true, true), ProcessStatus.Running, DateTimeOffset.UtcNow,
-                [new CompensationStep("ReserveInventory", new { }, DateTimeOffset.UtcNow)]);
+            new OrderState("cust", 100m, true, true), DateTimeOffset.UtcNow);
+        await store.SaveAsync(created);
+        var initial = created.Advance(new OrderState("cust", 100m, true, true), ProcessStatus.Running, DateTimeOffset.UtcNow,
+            [new CompensationStep("ReserveInventory", new { }, DateTimeOffset.UtcNow)]);
         await store.SaveAsync(initial);
 
         var result = await coordinator.CompensateAsync(processId, saga);
@@ -769,6 +798,7 @@ public class ProcessCoordinatorTests
 
         var instance = ProcessInstance<OrderState>.Create(
             processId, saga.Type, saga.Version, CorrelationId.NewId(), initialState, DateTimeOffset.UtcNow);
+        await store.SaveAsync(instance);
 
         var step = new CompensationStep("ReserveInventory", new { Sku = "ITEM-1" }, DateTimeOffset.UtcNow);
         var runningInstance = instance.Advance(initialState, ProcessStatus.Running, DateTimeOffset.UtcNow, new[] { step });
@@ -848,6 +878,7 @@ public class ProcessCoordinatorTests
             CorrelationId.NewId(),
             initialState,
             DateTimeOffset.UtcNow);
+        await store.SaveAsync(instance);
 
         var terminalInstance = instance.Advance(initialState, terminalStatus, DateTimeOffset.UtcNow);
         await store.SaveAsync(terminalInstance);
@@ -855,7 +886,8 @@ public class ProcessCoordinatorTests
         var step = new CompensationStep("ChargePayment", new { Amount = 100m }, DateTimeOffset.UtcNow);
         var result = await coordinator.CompensateAsync(processId, [step], saga);
 
-        result.IsSuccess.Should().BeTrue();
+        result.IsPersisted.Should().BeTrue();
+        result.IsSuccess.Should().Be(terminalStatus != ProcessStatus.Failed);
         result.Instance.Status.Should().Be(terminalStatus);
         result.Effects.Should().BeEmpty();
         saga.HandledSteps.Should().BeEmpty();
@@ -877,6 +909,7 @@ public class ProcessCoordinatorTests
             CorrelationId.NewId(),
             initialState,
             DateTimeOffset.UtcNow);
+        await store.SaveAsync(instance);
 
         var step1 = new CompensationStep("ChargePayment", new { Amount = 100m }, DateTimeOffset.UtcNow.AddMinutes(-5));
         var step2 = new CompensationStep("ReserveInventory", new { Sku = "ITEM-1" }, DateTimeOffset.UtcNow.AddMinutes(-2));
@@ -924,6 +957,7 @@ public class ProcessCoordinatorTests
 
         var instance = ProcessInstance<OrderState>.Create(
             processId, saga.Type, saga.Version, CorrelationId.NewId(), initialState, DateTimeOffset.UtcNow);
+        await store.InnerStore.SaveAsync(instance);
         var step = new CompensationStep("ChargePayment", new { Amount = 50m }, DateTimeOffset.UtcNow);
         var runningInstance = instance.Advance(initialState, ProcessStatus.Running, DateTimeOffset.UtcNow, new[] { step });
         await store.InnerStore.SaveAsync(runningInstance);
@@ -953,6 +987,7 @@ public class ProcessCoordinatorTests
 
         var instance = ProcessInstance<OrderState>.Create(
             processId, saga.Type, saga.Version, CorrelationId.NewId(), initialState, DateTimeOffset.UtcNow);
+        await store.InnerStore.SaveAsync(instance);
         var step = new CompensationStep("ChargePayment", new { Amount = 50m }, DateTimeOffset.UtcNow);
         var runningInstance = instance.Advance(initialState, ProcessStatus.Running, DateTimeOffset.UtcNow, new[] { step });
         await store.InnerStore.SaveAsync(runningInstance);
@@ -976,12 +1011,15 @@ public class ProcessCoordinatorTests
 
         var instance = ProcessInstance<OrderState>.Create(
             processId, saga.Type, saga.Version, CorrelationId.NewId(), initialState, DateTimeOffset.UtcNow);
+        await store.SaveAsync(instance);
         var step = new CompensationStep("ChargePayment", new { Amount = 100m }, DateTimeOffset.UtcNow);
         var runningInstance = instance.Advance(initialState, ProcessStatus.Running, DateTimeOffset.UtcNow, new[] { step });
         await store.SaveAsync(runningInstance);
         var result = await coordinator.CompensateAsync(processId, [step], saga);
 
-        result.IsSuccess.Should().BeTrue();
+        result.IsPersisted.Should().BeTrue();
+        result.IsBusinessFailure.Should().BeTrue();
+        result.IsSuccess.Should().BeFalse();
         result.Instance.Status.Should().Be(ProcessStatus.Failed);
         result.Instance.CompletedAt.Should().NotBeNull();
     }
@@ -996,6 +1034,7 @@ public class ProcessCoordinatorTests
 
         var instance = ProcessInstance<OrderState>.Create(
             processId, saga.Type, saga.Version, CorrelationId.NewId(), initialState, DateTimeOffset.UtcNow);
+        await store.SaveAsync(instance);
         var step = new CompensationStep("ChargePayment", new { Amount = 100m }, DateTimeOffset.UtcNow);
         var runningInstance = instance.Advance(initialState, ProcessStatus.Running, DateTimeOffset.UtcNow, new[] { step });
         await store.SaveAsync(runningInstance);
@@ -1020,6 +1059,7 @@ public class ProcessCoordinatorTests
 
         var instance = ProcessInstance<OrderState>.Create(
             processId, saga.Type, saga.Version, CorrelationId.NewId(), initialState, DateTimeOffset.UtcNow);
+        await store.SaveAsync(instance);
         var step = new CompensationStep("ChargePayment", new { Amount = 100m }, DateTimeOffset.UtcNow);
         var runningInstance = instance.Advance(initialState, ProcessStatus.Running, DateTimeOffset.UtcNow, new[] { step });
         await store.SaveAsync(runningInstance);
@@ -1034,23 +1074,30 @@ public class ProcessCoordinatorTests
     [Fact]
     public async Task CompensateAsync_WithActiveActivityListener_ShouldPopulateActivityTags()
     {
+        var processId = ProcessId.NewId();
         Activity? capturedActivity = null;
         using var listener = new ActivityListener
         {
             ShouldListenTo = s => s.Name == ProcessDiagnostics.SourceName,
             Sample = (ref ActivityCreationOptions<ActivityContext> _) => ActivitySamplingResult.AllDataAndRecorded,
-            ActivityStarted = a => capturedActivity = a
+            ActivityStopped = a =>
+            {
+                if (string.Equals(a.GetTagItem("process.id") as string, processId.ToString(), StringComparison.Ordinal))
+                {
+                    capturedActivity = a;
+                }
+            }
         };
         ActivitySource.AddActivityListener(listener);
 
         var store = new FaultInjectingProcessStore<OrderState>();
         var coordinator = new ProcessCoordinator<OrderState>(store);
         var saga = new TestOrderSaga();
-        var processId = ProcessId.NewId();
         var initialState = new OrderState("cust-act", 100m, true, false);
 
         var instance = ProcessInstance<OrderState>.Create(
             processId, saga.Type, saga.Version, CorrelationId.NewId(), initialState, DateTimeOffset.UtcNow);
+        await store.SaveAsync(instance);
         var step = new CompensationStep("ChargePayment", new { Amount = 100m }, DateTimeOffset.UtcNow);
         var running = instance.Advance(initialState, ProcessStatus.Running, DateTimeOffset.UtcNow, new[] { step });
         await store.SaveAsync(running);
@@ -1114,6 +1161,7 @@ public class ProcessCoordinatorTests
         var conflictCount = 0L;
         var durationCount = 0;
 
+        const string isolatedSagaType = "order.saga.metrics.comp";
         using var listener = new MeterListener();
         listener.InstrumentPublished = (instrument, l) =>
         {
@@ -1124,13 +1172,23 @@ public class ProcessCoordinatorTests
         };
         listener.SetMeasurementEventCallback<long>((instrument, measurement, tags, _) =>
         {
-            if (instrument.Name == "processes.compensated") compensatedCount += measurement;
-            else if (instrument.Name == "processes.failed") failedCount += measurement;
-            else if (instrument.Name == "processes.concurrency_conflicts") conflictCount += measurement;
+            if (!tags.ToArray().Any(t => t.Key == "process.type" && (string?)t.Value == isolatedSagaType))
+            {
+                return;
+            }
+
+            if (instrument.Name == "processes.compensated") Interlocked.Add(ref compensatedCount, measurement);
+            else if (instrument.Name == "processes.failed") Interlocked.Add(ref failedCount, measurement);
+            else if (instrument.Name == "processes.concurrency_conflicts") Interlocked.Add(ref conflictCount, measurement);
         });
         listener.SetMeasurementEventCallback<double>((instrument, measurement, tags, _) =>
         {
-            if (instrument.Name == "processes.transition.duration") durationCount++;
+            if (!tags.ToArray().Any(t => t.Key == "process.type" && (string?)t.Value == isolatedSagaType))
+            {
+                return;
+            }
+
+            if (instrument.Name == "processes.transition.duration") Interlocked.Increment(ref durationCount);
         });
         listener.Start();
 
@@ -1146,12 +1204,13 @@ public class ProcessCoordinatorTests
                 InitialBackoffDelay = TimeSpan.FromMilliseconds(1)
             });
 
-        var saga = new TestOrderSaga();
+        var saga = new TestOrderSaga(isolatedSagaType);
         var processId = ProcessId.NewId();
         var initialState = new OrderState("cust-comp-metric", 100m, true, true);
 
         var instance = ProcessInstance<OrderState>.Create(
             processId, saga.Type, saga.Version, CorrelationId.NewId(), initialState, DateTimeOffset.UtcNow);
+        await store.InnerStore.SaveAsync(instance);
         var step = new CompensationStep("ChargePayment", new { Amount = 100m }, DateTimeOffset.UtcNow);
         var running = instance.Advance(initialState, ProcessStatus.Running, DateTimeOffset.UtcNow, new[] { step });
         await store.InnerStore.SaveAsync(running);
@@ -1161,10 +1220,11 @@ public class ProcessCoordinatorTests
         result.Instance.Status.Should().Be(ProcessStatus.Compensated);
 
         // Fail case
-        var failSaga = new TestOrderSaga { ShouldFailCompensation = true, FailureReason = "fail" };
+        var failSaga = new TestOrderSaga(isolatedSagaType) { ShouldFailCompensation = true, FailureReason = "fail" };
         var failProcessId = ProcessId.NewId();
         var failInstance = ProcessInstance<OrderState>.Create(
             failProcessId, failSaga.Type, failSaga.Version, CorrelationId.NewId(), initialState, DateTimeOffset.UtcNow);
+        await store.InnerStore.SaveAsync(failInstance);
         var failRunning = failInstance.Advance(initialState, ProcessStatus.Running, DateTimeOffset.UtcNow, new[] { step });
         await store.InnerStore.SaveAsync(failRunning);
 
@@ -1281,6 +1341,7 @@ public class ProcessCoordinatorTests
             CorrelationId.NewId(),
             initialState,
             DateTimeOffset.UtcNow);
+        await store.SaveAsync(instance);
 
         var runningInstance = instance.Advance(initialState, ProcessStatus.Running, DateTimeOffset.UtcNow, new[] { new CompensationStep("ChargePayment", new { Amount = 100m }, DateTimeOffset.UtcNow) });
         await store.SaveAsync(runningInstance);

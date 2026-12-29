@@ -37,9 +37,7 @@
 
 ## Showcase Execution
 
-Executable code:
-- `samples/EricksonLopez.Processes.Showcase/Level09_ExtensionsAndStorage/Level09StorageDialectsDemo.cs`
-- `samples/EricksonLopez.Processes.Showcase/Level09_ExtensionsAndStorage/Level09EventsIdentifierExtensionsDemo.cs`
+Executable code: `samples/EricksonLopez.Processes.Showcase/Levels/Level09_ExtensionsAndStorage.cs`
 
 ```bash
 dotnet run --project samples/EricksonLopez.Processes.Showcase -- --level=9

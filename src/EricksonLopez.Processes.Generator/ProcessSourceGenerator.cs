@@ -2,11 +2,9 @@
 using System;
 using System.Collections.Generic;
 using System.Collections.Immutable;
-using System.Linq;
 using System.Text;
-using System.Threading;
-using System.Threading.Tasks;
 using Microsoft.CodeAnalysis;
+using Microsoft.CodeAnalysis.CSharp;
 using Microsoft.CodeAnalysis.CSharp.Syntax;
 using Microsoft.CodeAnalysis.Text;
 
@@ -15,67 +13,149 @@ namespace EricksonLopez.Processes.Generator;
 /// <summary>
 /// Generates compile-time static registration and metadata tables for discovered Process and Saga definitions.
 /// </summary>
+/// <remarks>
+/// Discovers concrete, non-abstract, non-generic classes annotated with <c>ProcessDefinitionAttribute</c> or
+/// <c>SagaDefinitionAttribute</c> and emits <c>GeneratedProcessRegistry</c> (plus
+/// <c>GeneratedProcessRegistryExtensions</c> when <c>IServiceCollection</c> is referenced in the compilation).
+/// </remarks>
 [Generator(LanguageNames.CSharp)]
 public sealed class ProcessSourceGenerator : IIncrementalGenerator
 {
+    private const string ProcessDefinitionMetadataName = "EricksonLopez.Processes.Abstractions.ProcessDefinitionAttribute";
+    private const string SagaDefinitionMetadataName = "EricksonLopez.Processes.Abstractions.SagaDefinitionAttribute";
+    private const string ServiceCollectionMetadataName = "Microsoft.Extensions.DependencyInjection.IServiceCollection";
+
     /// <inheritdoc />
     public void Initialize(IncrementalGeneratorInitializationContext context)
     {
-        var classDeclarations = context.SyntaxProvider
-            .CreateSyntaxProvider(
-                predicate: static (node, _) => node is ClassDeclarationSyntax cds && cds.AttributeLists.Any(),
-                transform: static (genContext, _) => ExtractProcessInfo(genContext))
+        var processDefinitions = context.SyntaxProvider
+            .ForAttributeWithMetadataName(
+                ProcessDefinitionMetadataName,
+                predicate: static (node, _) => node is ClassDeclarationSyntax,
+                transform: static (attrContext, _) => ExtractProcessInfoFromAttribute(attrContext))
             .Where(static info => info is not null);
 
-        var collected = classDeclarations.Collect();
+        var sagaDefinitions = context.SyntaxProvider
+            .ForAttributeWithMetadataName(
+                SagaDefinitionMetadataName,
+                predicate: static (node, _) => node is ClassDeclarationSyntax,
+                transform: static (attrContext, _) => ExtractProcessInfoFromAttribute(attrContext))
+            .Where(static info => info is not null);
 
-        context.RegisterSourceOutput(collected, static (spc, processes) =>
+        var hasDiAbstractions = context.CompilationProvider
+            .Select(static (compilation, _) => compilation.GetTypeByMetadataName(ServiceCollectionMetadataName) is not null);
+
+        var combined = processDefinitions.Collect()
+            .Combine(sagaDefinitions.Collect())
+            .Combine(hasDiAbstractions);
+
+        context.RegisterSourceOutput(combined, static (spc, payload) =>
         {
-            if (processes.IsEmpty)
+            var ((procs, sagas), emitDiExtensions) = payload;
+            if (procs.IsEmpty && sagas.IsEmpty)
             {
                 return;
             }
 
-            GenerateRegistrationMetadata(spc, processes!);
-            GenerateDependencyInjectionExtension(spc, processes!);
+            var deduplicated = DeduplicateAndOrder(procs, sagas);
+            if (deduplicated.Length == 0)
+            {
+                return;
+            }
+
+            GenerateRegistrationMetadata(spc, deduplicated);
+            if (emitDiExtensions)
+            {
+                GenerateDependencyInjectionExtension(spc, deduplicated);
+            }
         });
     }
 
-    private static ProcessModel? ExtractProcessInfo(GeneratorSyntaxContext context)
+    private static ProcessModel? ExtractProcessInfoFromAttribute(GeneratorAttributeSyntaxContext context)
     {
-        var classSyntax = (ClassDeclarationSyntax)context.Node;
-        if (context.SemanticModel.GetDeclaredSymbol(classSyntax) is not INamedTypeSymbol classSymbol)
+        if (context.TargetSymbol is not INamedTypeSymbol classSymbol ||
+            classSymbol.TypeKind != TypeKind.Class ||
+            classSymbol.IsAbstract ||
+            classSymbol.IsGenericType)
         {
             return null;
         }
 
-        var attributeData = classSymbol.GetAttributes()
-            .FirstOrDefault(a => a.AttributeClass is { Name: "ProcessDefinitionAttribute" } or { Name: "SagaDefinitionAttribute" });
-
-        if (attributeData is null)
+        if (context.Attributes.IsEmpty)
         {
             return null;
         }
 
-        return CreateModelFromAttribute(classSymbol.Name, attributeData);
+        var symbolKey = classSymbol.ToDisplayString(SymbolDisplayFormat.FullyQualifiedFormat);
+        var location = context.TargetNode.GetLocation();
+        var filePath = location.SourceTree?.FilePath ?? string.Empty;
+        var spanStart = location.SourceSpan.Start;
+
+        return CreateModelFromAttribute(symbolKey, filePath, spanStart, classSymbol.Name, context.Attributes[0]);
     }
 
-    private static ProcessModel CreateModelFromAttribute(string defaultName, AttributeData attributeData)
+    private static ProcessModel CreateModelFromAttribute(
+        string symbolKey,
+        string filePath,
+        int spanStart,
+        string defaultName,
+        AttributeData attributeData)
     {
-        string processType = defaultName;
-        int version = 1;
+        var processType = defaultName;
+        var version = 1;
 
-        if (attributeData.ConstructorArguments.Length > 0 && attributeData.ConstructorArguments[0].Value is string pt && !string.IsNullOrWhiteSpace(pt))
+        if (attributeData.ConstructorArguments.Length > 0 &&
+            attributeData.ConstructorArguments[0].Value is string pt &&
+            !string.IsNullOrWhiteSpace(pt))
         {
             processType = pt;
         }
 
-        if (attributeData.ConstructorArguments.Length > 1 && attributeData.ConstructorArguments[1].Value is int v)
+        if (attributeData.ConstructorArguments.Length > 1 &&
+            attributeData.ConstructorArguments[1].Value is int v)
         {
             version = v;
         }
 
-        return new ProcessModel(ProcessType: processType, Version: version);
+        return new ProcessModel(symbolKey, filePath, spanStart, processType, version);
+    }
+
+    private static ImmutableArray<ProcessModel> DeduplicateAndOrder(
+        ImmutableArray<ProcessModel?> procs,
+        ImmutableArray<ProcessModel?> sagas)
+    {
+        var list = new List<ProcessModel>(procs.Length + sagas.Length);
+        var seenSymbols = new HashSet<string>(StringComparer.Ordinal);
+
+        foreach (var item in procs)
+        {
+            if (item is { } model && seenSymbols.Add(model.SymbolKey))
+            {
+                list.Add(model);
+            }
+        }
+
+        foreach (var item in sagas)
+        {
+            if (item is { } model && seenSymbols.Add(model.SymbolKey))
+            {
+                list.Add(model);
+            }
+        }
+
+        list.Sort(static (a, b) =>
+        {
+            var pathComparison = string.CompareOrdinal(a.FilePath, b.FilePath);
+            if (pathComparison != 0)
+            {
+                return pathComparison;
+            }
+
+            var spanComparison = a.SpanStart.CompareTo(b.SpanStart);
+            return spanComparison != 0 ? spanComparison : string.CompareOrdinal(a.SymbolKey, b.SymbolKey);
+        });
+
+        return list.ToImmutableArray();
     }
 
     private static void GenerateRegistrationMetadata(SourceProductionContext context, ImmutableArray<ProcessModel> processes)
@@ -87,13 +167,15 @@ public sealed class ProcessSourceGenerator : IIncrementalGenerator
         sb.AppendLine("namespace EricksonLopez.Processes.Generated;");
         sb.AppendLine();
         sb.AppendLine("/// <summary>");
-        sb.AppendLine("/// Generated compile-time registration metadata and helpers for discovered processes and sagas.");
+        sb.AppendLine("/// Provides generated compile-time registration metadata and helpers for discovered processes and sagas.");
         sb.AppendLine("/// </summary>");
         sb.AppendLine("public static class GeneratedProcessRegistry");
         sb.AppendLine("{");
         sb.AppendLine("    /// <summary>");
         sb.AppendLine("    /// Populates the process registry with all discovered process definitions at compile time.");
         sb.AppendLine("    /// </summary>");
+        sb.AppendLine("    /// <param name=\"registry\">The <see cref=\"global::EricksonLopez.Processes.ProcessRegistry\"/> to populate.</param>");
+        sb.AppendLine("    /// <exception cref=\"global::System.ArgumentNullException\"><paramref name=\"registry\"/> is <see langword=\"null\"/>.</exception>");
         sb.AppendLine("    public static void RegisterDiscoveredProcesses(global::EricksonLopez.Processes.ProcessRegistry registry)");
         sb.AppendLine("    {");
         sb.AppendLine("        if (registry is null) throw new global::System.ArgumentNullException(nameof(registry));");
@@ -101,8 +183,9 @@ public sealed class ProcessSourceGenerator : IIncrementalGenerator
 
         foreach (var proc in processes)
         {
-            sb.AppendLine($"        registry.Register(");
-            sb.AppendLine($"            global::EricksonLopez.Processes.Abstractions.ProcessType.From(\"{proc.ProcessType}\"),");
+            var escapedLiteral = SymbolDisplay.FormatLiteral(proc.ProcessType, quote: true);
+            sb.AppendLine("        registry.Register(");
+            sb.AppendLine($"            global::EricksonLopez.Processes.Abstractions.ProcessType.From({escapedLiteral}),");
             sb.AppendLine($"            global::EricksonLopez.Processes.Abstractions.ProcessVersion.From({proc.Version}));");
         }
 
@@ -111,6 +194,7 @@ public sealed class ProcessSourceGenerator : IIncrementalGenerator
         sb.AppendLine("    /// <summary>");
         sb.AppendLine("    /// Creates and populates a new process registry with all discovered process definitions.");
         sb.AppendLine("    /// </summary>");
+        sb.AppendLine("    /// <returns>A populated <see cref=\"global::EricksonLopez.Processes.ProcessRegistry\"/> instance.</returns>");
         sb.AppendLine("    public static global::EricksonLopez.Processes.ProcessRegistry CreateRegistry()");
         sb.AppendLine("    {");
         sb.AppendLine("        var registry = new global::EricksonLopez.Processes.ProcessRegistry();");
@@ -131,38 +215,47 @@ public sealed class ProcessSourceGenerator : IIncrementalGenerator
         sb.AppendLine("namespace EricksonLopez.Processes.Generated;");
         sb.AppendLine();
         sb.AppendLine("/// <summary>");
-        sb.AppendLine("/// Generated compile-time dependency injection extension methods for EricksonLopez.Processes.");
-        sb.AppendLine("/// Provides zero-reflection, AOT-safe registration of all discovered process definitions.");
+        sb.AppendLine("/// Provides generated compile-time dependency injection extension methods for <c>EricksonLopez.Processes</c>.");
         sb.AppendLine("/// </summary>");
+        sb.AppendLine("/// <remarks>");
+        sb.AppendLine("/// Enables zero-reflection, Native AOT-safe registration of all compile-time discovered process definitions.");
+        sb.AppendLine("/// </remarks>");
         sb.AppendLine("public static class GeneratedProcessRegistryExtensions");
         sb.AppendLine("{");
         sb.AppendLine("    /// <summary>");
         sb.AppendLine("    /// Registers all compile-time discovered process and saga definitions into the process registry.");
-        sb.AppendLine("    /// Call this during application startup to populate <see cref=\"global::EricksonLopez.Processes.IProcessRegistry\"/> without runtime reflection.");
         sb.AppendLine("    /// </summary>");
         sb.AppendLine("    /// <remarks>");
-        sb.AppendLine($"    /// This method was generated at compile time and registers {processes.Length} process definition(s):");
+        sb.AppendLine("    /// <para>");
+        sb.AppendLine("    /// Call this method during application startup to populate <see cref=\"global::EricksonLopez.Processes.IProcessRegistry\"/>");
+        sb.AppendLine("    /// as a singleton without runtime reflection.");
+        sb.AppendLine("    /// </para>");
+        sb.AppendLine($"    /// <para>Registers {processes.Length} compile-time discovered process definition(s):</para>");
+        sb.AppendLine("    /// <list type=\"bullet\">");
         foreach (var proc in processes)
         {
-            sb.AppendLine($"    /// <br/>• <c>{proc.ProcessType}</c> (v{proc.Version})");
+            sb.AppendLine($"    /// <item><description><c>{EscapeXml(proc.ProcessType)}</c> (v{proc.Version})</description></item>");
         }
+        sb.AppendLine("    /// </list>");
         sb.AppendLine("    /// </remarks>");
         sb.AppendLine("    /// <param name=\"services\">The <see cref=\"global::Microsoft.Extensions.DependencyInjection.IServiceCollection\"/> to configure.</param>");
-        sb.AppendLine("    /// <returns>The same <see cref=\"global::Microsoft.Extensions.DependencyInjection.IServiceCollection\"/> for chaining.</returns>");
+        sb.AppendLine("    /// <returns>The same <see cref=\"global::Microsoft.Extensions.DependencyInjection.IServiceCollection\"/> instance for method chaining.</returns>");
+        sb.AppendLine("    /// <exception cref=\"global::System.ArgumentNullException\"><paramref name=\"services\"/> is <see langword=\"null\"/>.</exception>");
         sb.AppendLine("    public static global::Microsoft.Extensions.DependencyInjection.IServiceCollection AddGeneratedProcesses(");
         sb.AppendLine("        this global::Microsoft.Extensions.DependencyInjection.IServiceCollection services)");
         sb.AppendLine("    {");
         sb.AppendLine("        global::System.ArgumentNullException.ThrowIfNull(services);");
         sb.AppendLine();
-        sb.AppendLine("        services.AddSingleton<global::EricksonLopez.Processes.ProcessRegistry>(static _ =>");
+        sb.AppendLine("        global::Microsoft.Extensions.DependencyInjection.ServiceCollectionServiceExtensions.AddSingleton<global::EricksonLopez.Processes.ProcessRegistry>(services, static _ =>");
         sb.AppendLine("        {");
         sb.AppendLine("            var registry = new global::EricksonLopez.Processes.ProcessRegistry();");
         sb.AppendLine("            GeneratedProcessRegistry.RegisterDiscoveredProcesses(registry);");
         sb.AppendLine("            return registry;");
         sb.AppendLine("        });");
         sb.AppendLine();
-        sb.AppendLine("        services.AddSingleton<global::EricksonLopez.Processes.IProcessRegistry>(");
-        sb.AppendLine("            static sp => sp.GetRequiredService<global::EricksonLopez.Processes.ProcessRegistry>());");
+        sb.AppendLine("        global::Microsoft.Extensions.DependencyInjection.ServiceCollectionServiceExtensions.AddSingleton<global::EricksonLopez.Processes.IProcessRegistry>(");
+        sb.AppendLine("            services,");
+        sb.AppendLine("            static sp => global::Microsoft.Extensions.DependencyInjection.ServiceProviderServiceExtensions.GetRequiredService<global::EricksonLopez.Processes.ProcessRegistry>(sp));");
         sb.AppendLine();
         sb.AppendLine("        return services;");
         sb.AppendLine("    }");
@@ -171,11 +264,52 @@ public sealed class ProcessSourceGenerator : IIncrementalGenerator
         context.AddSource("GeneratedProcessRegistryExtensions.g.cs", SourceText.From(sb.ToString(), Encoding.UTF8));
     }
 
-    private sealed record ProcessModel(
+    private static string EscapeXml(string value)
+    {
+        if (string.IsNullOrEmpty(value))
+        {
+            return string.Empty;
+        }
+
+        var sb = new StringBuilder(value.Length);
+        foreach (var ch in value)
+        {
+            switch (ch)
+            {
+                case '&':
+                    sb.Append("&amp;");
+                    break;
+                case '<':
+                    sb.Append("&lt;");
+                    break;
+                case '>':
+                    sb.Append("&gt;");
+                    break;
+                case '"':
+                    sb.Append("&quot;");
+                    break;
+                case '\'':
+                    sb.Append("&apos;");
+                    break;
+                case '\r':
+                    sb.Append("&#13;");
+                    break;
+                case '\n':
+                    sb.Append("&#10;");
+                    break;
+                default:
+                    sb.Append(ch);
+                    break;
+            }
+        }
+
+        return sb.ToString();
+    }
+
+    private readonly record struct ProcessModel(
+        string SymbolKey,
+        string FilePath,
+        int SpanStart,
         string ProcessType,
         int Version);
 }
-
-
-
-

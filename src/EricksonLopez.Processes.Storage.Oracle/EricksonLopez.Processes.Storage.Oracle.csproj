@@ -1,7 +1,12 @@
 <Project Sdk="Microsoft.NET.Sdk">
   <PropertyGroup>
     <Description>High-performance Oracle persistence provider for EricksonLopez.Processes using Oracle.ManagedDataAccess.Core and JSON state storage.</Description>
-    <PackageTags>$(CommonPackageTags);oracle;oracledb;database;persistence;native-aot;trimming</PackageTags>
+    <IsTrimmable>false</IsTrimmable>
+    <!-- EX-AOT-PARTIAL: Oracle.ManagedDataAccess.Core relies on reflection-heavy internal marshaling and dynamic type loading incompatible with Native AOT and IL trimming. -->
+    <IsAotCompatible>false</IsAotCompatible>
+    <EnableTrimAnalyzer>false</EnableTrimAnalyzer>
+    <EnableAotAnalyzer>false</EnableAotAnalyzer>
+    <PackageTags>$(CommonPackageTags);processes;saga;oracle;odp-net;persistence</PackageTags>
   </PropertyGroup>
 
   <ItemGroup>
@@ -9,5 +14,6 @@
     <PackageReference Include="Oracle.ManagedDataAccess.Core" />
     <PackageReference Include="Microsoft.Extensions.DependencyInjection.Abstractions" />
     <PackageReference Include="Microsoft.Extensions.Logging.Abstractions" />
+    <PackageReference Include="System.Security.Cryptography.Pkcs" />
   </ItemGroup>
 </Project>

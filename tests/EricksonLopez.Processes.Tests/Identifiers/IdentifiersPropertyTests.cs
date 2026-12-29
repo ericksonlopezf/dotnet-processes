@@ -11,9 +11,6 @@ namespace EricksonLopez.Processes.Tests.Identifiers;
 #pragma warning disable CA1308 // Normalize strings to uppercase
 #pragma warning disable CA1720 // Identifier contains type name
 
-/// <summary>
-/// Property-based tests verifying algebraic invariants and round-trip laws for domain Value Objects using FsCheck.
-/// </summary>
 [Trait("Category", "Property")]
 public class IdentifiersPropertyTests
 {
