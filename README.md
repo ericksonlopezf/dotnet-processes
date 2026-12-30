@@ -90,7 +90,7 @@ Building stateful workflows, distributed sagas, and multi-step business coordina
 - **Lock-Free Optimistic Concurrency Control (OCC CAS)**: State transitions use atomic monotonic `Revision` tokens with automatic jittered exponential backoff retry loops, achieving sub-microsecond state transitions in the in-memory coordination path (without network I/O) under high concurrency without database locks.
 - **First-Class Reverse-Order Compensation (LIFO)**: Compensating actions are recorded alongside forward steps with immutable payloads and dispatched sequentially in reverse order (`Compensating` -> `Compensated` or `Failed`).
 - **Native AOT & Trimming Discipline**: Zero runtime reflection in core and dispatchers. Roslyn Incremental Source Generators register process definitions and build DI tables at compile time, accompanied by Roslyn Analyzers enforcing transition correctness (`Full` AOT on 12 `net10.0` packages; `Partial` on `Storage.SqlServer` via `EX-AOT-PARTIAL`; JIT-only on `Storage.Oracle` via `BC-019`).
-- **Pure Domain Isolation (Clean Architecture)**: The core domain and abstractions have **zero external dependencies**. Workflows produce pure side-effect intents (`ProcessEffect.Command`, `ProcessEffect.Event`, `ProcessEffect.Timeout`), leaving network transport and broker dispatching to dedicated perimeter adapters.
+- **Pure Domain Isolation (Clean Architecture)**: The core domain and abstractions have **zero external dependencies**. Workflows produce pure side-effect intents (`ProcessEffect.Command`, `ProcessEffect.Event`, `ProcessEffect.ScheduleTimeout`, `ProcessEffect.Compensation`), leaving network transport and broker dispatching to dedicated perimeter adapters.
 
 ---
 

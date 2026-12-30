@@ -169,7 +169,7 @@ flowchart TD
 |---|---|---|
 | **Sigstore Provenance** | `actions/attest-build-provenance@v2` | Cryptographically signed build attestation verifiable via GitHub CLI and cosign. |
 | **NuGet OIDC Publishing** | `NuGet/login@v1` | Short-lived OIDC tokens replace long-lived static API keys. |
-| **Strong Name Signing** | RSA-2048 (`EricksonLopez.snk`) | Verified during build; public key embedded in `Directory.Build.props`. |
+| **Strong Name Signing** | RSA-2048 (`EricksonLopez.snk`) | Committed in-repo (`PublicKeyToken=f3a287785b2818a1`, `PublicSign=true` locally / `PublicSign=false` in CI; optional `SNK_KEY` override). |
 | **Continuous Audit** | MSBuild NuGetAudit | `<NuGetAuditMode>all</NuGetAuditMode>`, `<NuGetAuditLevel>low</NuGetAuditLevel>`. |
 | **Automated Dependency Updates** | GitHub Dependabot (`.github/dependabot.yml`) | Weekly updates for NuGet CPM (`Directory.Packages.props`) and GitHub Actions. |
 | **SourceLink & Symbols** | Microsoft.SourceLink.GitHub | Symbol packages (`.snupkg`) embedded with source repository commit hashes. |
@@ -181,7 +181,7 @@ flowchart TD
 
 | Secret | Scope | Usage |
 |---|---|---|
-| `SNK_KEY` | Repository Secret | Base64-encoded RSA strong name signing key used on clean CI runners. |
+| `SNK_KEY` | Repository Secret | Optional Base64-encoded RSA strong name signing key override for CI runners (repository commits `EricksonLopez.snk` with `PublicSign=true` default). |
 | `CODECOV_TOKEN` | Repository Secret | Authentication token for uploading coverage reports to Codecov.io. |
 | `SONAR_TOKEN` | Repository Secret | Authentication token for SonarCloud static analysis. |
 | `GITHUB_TOKEN` | Built-in Runner Secret | Used by Release Please and workflow dispatch triggers. |

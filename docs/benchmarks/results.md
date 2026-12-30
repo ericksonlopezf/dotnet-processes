@@ -30,7 +30,7 @@
 | `CancellationLatency` | **4,100.4 ns** | 1,232.1 ns | 67.53 ns | 0.0305 | - | **1,894 B** (`1.85 KB`) |
 | `MemorySoakStability` | **21,559.2 ns** | 9,118.6 ns | 499.82 ns | 0.9155 | - | **46,592 B** (`45.5 KB`) |
 
-> **Artifact Provenance:** `ProcessBenchmarks` raw output is archived in [`benchmarks/EricksonLopez.Processes.Benchmarks/BenchmarkDotNet.Artifacts/results/`](../../benchmarks/EricksonLopez.Processes.Benchmarks/BenchmarkDotNet.Artifacts/results/). `ExtendedProcessBenchmarks` measurements above come from the `20261215-011800` benchmark run and are tracked in `benchmarks/results/baseline.json`; re-run with `--filter "*ExtendedProcessBenchmarks*"` to regenerate the GitHub markdown artifact.
+> **Artifact Provenance:** The `.NET 10.0.14` (`20261215-011800`) measurements above correspond to the `BenchmarkDotNet` audit run, while local untracked/gitignored artifacts under `benchmarks/EricksonLopez.Processes.Benchmarks/BenchmarkDotNet.Artifacts/results/` hold an earlier 5-row `.NET 10.0.11` snapshot (`Benchmark_ProcessId_NewId = 60.04 ns`, `Benchmark_ProcessCoordinator_ExecuteAsync = 350.96 ns / 888 B`). Re-run with `--filter "*"` to regenerate local Markdown artifacts.
 
 > **Baseline Targets (`benchmarks/results/baseline.json`)**: The PR regression gate tracks zero-allocation bounds (`Benchmark_ProcessId_TryFormat_ZeroAlloc`, `Benchmark_ProcessVersion_TryParse_Span_ZeroAlloc`) and latency thresholds against `benchmarks/results/baseline.json`.
 

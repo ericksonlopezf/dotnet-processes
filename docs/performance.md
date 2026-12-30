@@ -31,7 +31,7 @@ Measured on `AMD Ryzen 7 9800X3D 4.70GHz` (1 CPU, 8 physical/logical cores, Wind
 | `CancellationLatency` | **4,100.4 ns** | 1,232.1 ns | 67.53 ns | 0.0305 | — | **1,894 B** (`1.85 KB`) |
 | `MemorySoakStability` | **21,559.2 ns** | 9,118.6 ns | 499.82 ns | 0.9155 | — | **46,592 B** (`45.5 KB`) |
 
-> **Baseline Targets & Provenance:** `ProcessBenchmarks` report artifacts are archived in `benchmarks/EricksonLopez.Processes.Benchmarks/BenchmarkDotNet.Artifacts/results/`, and `ExtendedProcessBenchmarks` metrics reflect the `20261215-011800` BenchmarkDotNet run tracked by `benchmarks/results/baseline.json`. Re-run `dotnet run --project benchmarks/EricksonLopez.Processes.Benchmarks/EricksonLopez.Processes.Benchmarks.csproj -c Release -- --filter "*" --memory` to capture updated local measurements on your hardware.
+> **Baseline Targets & Provenance:** The `.NET 10.0.14` (`20261215-011800`) 12-row measurements above coexist with the loose regression thresholds in `benchmarks/results/baseline.json` (`6` keys) and an earlier `.gitignore`-d 5-row `.NET 10.0.11` local artifact snapshot under `benchmarks/EricksonLopez.Processes.Benchmarks/BenchmarkDotNet.Artifacts/results/` (`Benchmark_ProcessId_NewId = 60.04 ns`, `Benchmark_ProcessCoordinator_ExecuteAsync = 350.96 ns / 888 B`). Re-run `dotnet run --project benchmarks/EricksonLopez.Processes.Benchmarks/EricksonLopez.Processes.Benchmarks.csproj -c Release -- --filter "*" --memory` to capture updated local measurements on your hardware.
 
 ---
 

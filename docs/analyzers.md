@@ -2,7 +2,7 @@
 
 # Roslyn Analyzers Reference — EricksonLopez.Processes.Analyzers
 
-Compile-time finite state machine and saga diagnostics enforced by `EricksonLopez.Processes.Analyzers`.
+Compile-time finite state machine and saga diagnostics enforced by `EricksonLopez.Processes.Analyzers` (`ProcessTransitionAnalyzer`, `0` CodeFixProviders; evaluates concrete non-abstract process/saga classes).
 
 ---
 
